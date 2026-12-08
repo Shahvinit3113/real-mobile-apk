@@ -1,0 +1,211 @@
+import React from 'react';
+import { View, StyleProp, ViewStyle } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  BarChart3,
+  Bell,
+  Briefcase,
+  Building2,
+  Calendar,
+  CalendarCheck,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Contact,
+  Eye,
+  EyeOff,
+  Handshake,
+  Home,
+  LayoutGrid,
+  Lock,
+  LogOut,
+  Mail,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
+  MoreHorizontal,
+  MoreVertical,
+  Package,
+  Pencil,
+  Phone,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Share2,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  User,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react-native';
+
+export type IconName =
+  | 'home'
+  | 'building'
+  | 'properties'
+  | 'organizations'
+  | 'users'
+  | 'user'
+  | 'leads'
+  | 'calendar'
+  | 'visits'
+  | 'clock'
+  | 'follow-ups'
+  | 'more'
+  | 'grid'
+  | 'deals'
+  | 'briefcase'
+  | 'contacts'
+  | 'reports'
+  | 'analytics'
+  | 'chart'
+  | 'team'
+  | 'bell'
+  | 'notifications'
+  | 'settings'
+  | 'chevron-right'
+  | 'chevron-left'
+  | 'arrow-left'
+  | 'chevron-down'
+  | 'plus'
+  | 'check'
+  | 'sparkle'
+  | 'pin'
+  | 'location'
+  | 'phone'
+  | 'shield'
+  | 'roles'
+  | 'security'
+  | 'box'
+  | 'items'
+  | 'search'
+  | 'filter'
+  | 'sliders'
+  | 'eye'
+  | 'eye-off'
+  | 'edit'
+  | 'pencil'
+  | 'trash'
+  | 'delete'
+  | 'x'
+  | 'close'
+  | 'mail'
+  | 'email'
+  | 'chat'
+  | 'message'
+  | 'whatsapp'
+  | 'share'
+  | 'dots-vertical'
+  | 'more-vertical'
+  | 'lock'
+  | 'logout'
+  | 'refresh';
+
+const ICON_MAP: Record<string, LucideIcon> = {
+  home: Home,
+  properties: Building2,
+  building: Building2,
+  organizations: Building2,
+  leads: UserCheck,
+  users: Users,
+  team: Users,
+  user: User,
+  contacts: Contact,
+  visits: CalendarCheck,
+  calendar: Calendar,
+  'follow-ups': Clock,
+  clock: Clock,
+  more: MoreHorizontal,
+  grid: LayoutGrid,
+  deals: Handshake,
+  briefcase: Briefcase,
+  reports: BarChart3,
+  analytics: BarChart3,
+  chart: BarChart3,
+  bell: Bell,
+  notifications: Bell,
+  settings: Settings,
+  'chevron-left': ChevronLeft,
+  'arrow-left': ArrowLeft,
+  'chevron-right': ChevronRight,
+  'chevron-down': ChevronDown,
+  plus: Plus,
+  check: Check,
+  sparkle: Sparkles,
+  pin: MapPin,
+  location: MapPin,
+  phone: Phone,
+  shield: Shield,
+  roles: Shield,
+  security: Shield,
+  box: Package,
+  items: Package,
+  search: Search,
+  filter: SlidersHorizontal,
+  sliders: SlidersHorizontal,
+  eye: Eye,
+  'eye-off': EyeOff,
+  edit: Pencil,
+  pencil: Pencil,
+  trash: Trash2,
+  delete: Trash2,
+  x: X,
+  close: X,
+  lock: Lock,
+  logout: LogOut,
+  refresh: RefreshCw,
+  mail: Mail,
+  email: Mail,
+  chat: MessageSquare,
+  message: MessageSquare,
+  whatsapp: MessageCircle,
+  share: Share2,
+  'dots-vertical': MoreVertical,
+  'more-vertical': MoreVertical,
+};
+
+interface IconProps {
+  name: IconName | string;
+  size?: number;
+  color?: string;
+  strokeWidth?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * Renders a crisp Lucide vector icon mapped by semantic app icon name.
+ */
+export const Icon: React.FC<IconProps> = ({
+  name,
+  size = 20,
+  color = '#0D9488',
+  strokeWidth = 2,
+  style,
+}) => {
+  const safeName = typeof name === 'string' && name ? name : 'grid';
+  const normalizedName = safeName.toLowerCase().replace(/_/g, '-');
+  const LucideComponent = ICON_MAP[normalizedName] ?? LayoutGrid;
+
+  return (
+    <View
+      style={[
+        {
+          width: size,
+          height: size,
+          justifyContent: 'center',
+          alignItems: 'center',
+        },
+        style,
+      ]}
+    >
+      <LucideComponent size={size} color={color} strokeWidth={strokeWidth} />
+    </View>
+  );
+};

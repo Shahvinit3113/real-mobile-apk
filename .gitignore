@@ -55,6 +55,9 @@ yarn-error.log
 
 # Bundle artifact
 *.jsbundle
+*.apk
+*.aab
+
 
 # Ruby / CocoaPods
 **/Pods/

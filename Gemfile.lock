@@ -1,0 +1,18 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+
+PLATFORMS
+  universal-darwin
+  x64-mingw32
+
+DEPENDENCIES
+  activesupport (>= 6.1.7.5, != 7.1.0)
+  cocoapods (>= 1.13, != 1.15.0, != 1.15.1)
+  xcodeproj (< 1.26.0)
+
+RUBY VERSION
+   ruby >= 2.6.10
+
+BUNDLED WITH
+   2.4.0

@@ -1,0 +1,73 @@
+export const colors = {
+  primary: '#0D9488',
+  primaryDark: '#0F766E',
+  primaryLight: '#2DD4BF',
+  secondary: '#64748B',
+  background: '#F8FAFC',
+  card: '#FFFFFF',
+  text: '#0F172A',
+  textSecondary: '#64748B',
+  textMuted: '#94A3B8',
+  border: '#E2E8F0',
+  error: '#EF4444',
+  success: '#10B981',
+  warning: '#F59E0B',
+  white: '#FFFFFF',
+  black: '#000000',
+  // Theme palette for Real Estate CRM
+  navy: '#0A1E34',
+  navyCard: '#132B45',
+  navyLight: '#1E3A5F',
+  teal: '#0D9488',
+  tealLight: '#F0FDFA',
+  tealBorder: '#CCFBF1',
+  tealBadge: '#E6FFFA',
+  mint: '#10B981',
+  mintLight: '#ECFDF5',
+  orange: '#F97316',
+  orangeLight: '#FFF7ED',
+  amber: '#F59E0B',
+  amberLight: '#FEF3C7',
+  gray50: '#F8FAFC',
+  gray100: '#F1F5F9',
+  gray200: '#E2E8F0',
+  gray300: '#CBD5E1',
+  gray400: '#94A3B8',
+  gray500: '#64748B',
+  gray600: '#475569',
+  gray700: '#334155',
+  gray800: '#1E293B',
+  gray900: '#0F172A',
+};
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 40,
+};
+
+export const typography = {
+  title: {
+    fontSize: 24,
+    fontWeight: '700' as const,
+    color: colors.text,
+  },
+  subtitle: {
+    fontSize: 18,
+    fontWeight: '600' as const,
+    color: colors.text,
+  },
+  body: {
+    fontSize: 15,
+    fontWeight: '400' as const,
+    color: colors.text,
+  },
+  caption: {
+    fontSize: 13,
+    fontWeight: '400' as const,
+    color: colors.textSecondary,
+  },
+};
