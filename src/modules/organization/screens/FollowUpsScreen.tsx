@@ -19,7 +19,7 @@ import {
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState, DatePickerField } from '../../../components/common';
 import { colors } from '../../../theme';
 import {
   IFollowUpItem,
@@ -811,10 +811,7 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
         // ═══════════════════════════════════════════════════════════════════
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color="#0D9488" />
-              <Text style={styles.loadingText}>Loading follow-up tasks...</Text>
-            </View>
+            <LoadingState message="Loading follow-up tasks..." accentColor="#0D9488" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconCircle}>
@@ -1291,7 +1288,7 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
                 {isSubmittingComplete ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.modalSubmitBtnText}>Save & Complete</Text>
+                  <Text style={styles.modalSubmitBtnText}>Save</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -1346,10 +1343,11 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput
-                style={styles.formInput}
+              <DatePickerField
                 value={rescheduleDate}
-                onChangeText={setRescheduleDate}
+                onChange={setRescheduleDate}
+                placeholder="Select new date"
+                accentColor="#0D9488"
               />
 
               <Text style={styles.formSectionLabel}>NEW TIME</Text>

@@ -15,6 +15,7 @@ import {
   Platform,
 } from 'react-native';
 import { Icon } from '../../../components/common/Icon';
+import { LoadingState } from '../../../components/common';
 import { colors, spacing, typography } from '../../../theme';
 import { visitService } from '../../visits/services/visit.service';
 import { followUpService } from '../../followups/services/followup.service';
@@ -474,10 +475,7 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
           4. NOTIFICATIONS LIST
       ════════════════════════════════════════════════════════════════════ */}
       {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color="#0D9488" />
-          <Text style={styles.loadingText}>Syncing notification feed...</Text>
-        </View>
+        <LoadingState message="Syncing notification feed..." accentColor="#0D9488" />
       ) : (
         <FlatList
           data={filteredNotifications}

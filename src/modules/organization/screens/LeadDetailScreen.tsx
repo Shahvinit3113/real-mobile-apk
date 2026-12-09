@@ -16,6 +16,7 @@ import {
   BackHandler,
   FlatList,
 } from 'react-native';
+import { DatePickerField } from '../../../components/common';
 import { ILeadItem } from '../../leads/interfaces/lead.interface';
 import { leadService } from '../../leads/services/lead.service';
 import { visitService } from '../../visits/services/visit.service';
@@ -1652,12 +1653,11 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
                   );
                 })}
               </View>
-              <TextInput
-                style={styles.modalInput}
-                placeholder="2026-10-21"
-                placeholderTextColor="#94A3B8"
+              <DatePickerField
                 value={scheduledDate}
-                onChangeText={setScheduledDate}
+                onChange={setScheduledDate}
+                placeholder="Select visit date"
+                accentColor="#0D9488"
               />
               {hasAttemptedSchedule && !scheduledDate.trim() && (
                 <Text style={styles.fieldError}>Please select or enter a visit date</Text>
@@ -1957,10 +1957,11 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput
-                style={styles.modalInput}
+              <DatePickerField
                 value={rescheduleDate}
-                onChangeText={setRescheduleDate}
+                onChange={setRescheduleDate}
+                placeholder="Select new date"
+                accentColor="#0D9488"
               />
 
               <Text style={styles.modalFieldLabel}>NEW TIME</Text>
@@ -2141,12 +2142,12 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
                       </TouchableOpacity>
                     ))}
                   </View>
-                  <TextInput
-                    style={styles.modalInput}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor="#94A3B8"
+                  <DatePickerField
                     value={feedbackFollowUpDate}
-                    onChangeText={setFeedbackFollowUpDate}
+                    onChange={setFeedbackFollowUpDate}
+                    placeholder="Select follow-up date"
+                    accentColor="#0D9488"
+                    allowClear
                   />
 
                   <Text style={styles.modalFieldLabel}>FOLLOW-UP TIME</Text>

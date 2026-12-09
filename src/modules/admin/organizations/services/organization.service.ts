@@ -6,6 +6,8 @@ import {
   IUpdateOrganizationPayload,
   IOrganizationListQuery,
   IPlanDefinition,
+  IOrganizationPaymentsResponse,
+  IRecordOrganizationPaymentPayload,
 } from '../interfaces/organization.interface';
 
 class OrganizationService {
@@ -102,6 +104,24 @@ class OrganizationService {
 
   async deleteOrganization(uid: string): Promise<void> {
     await apiClient.delete(`${ENDPOINTS.ORGANIZATIONS.BASE}/${uid}`);
+  }
+
+  async getOrganizationPayments(uid: string): Promise<IOrganizationPaymentsResponse> {
+    const response = await apiClient.get<IOrganizationPaymentsResponse>(
+      `${ENDPOINTS.ORGANIZATIONS.BASE}/${uid}/payments`
+    );
+    return response.data;
+  }
+
+  async recordOrganizationPayment(
+    uid: string,
+    payload: IRecordOrganizationPaymentPayload
+  ): Promise<IOrganizationPaymentsResponse> {
+    const response = await apiClient.post<IOrganizationPaymentsResponse>(
+      `${ENDPOINTS.ORGANIZATIONS.BASE}/${uid}/payments`,
+      payload
+    );
+    return response.data;
   }
 }
 

@@ -13,6 +13,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { Icon } from '../../../components/common/Icon';
+import { LoadingState } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import { IRoleItem } from '../../admin/interfaces/role.interface';
 import { roleService } from '../../admin/services/role.service';
@@ -470,10 +471,7 @@ export const OrganizationRolesScreen: React.FC<OrganizationRolesScreenProps> = (
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading Agency Roles...</Text>
-            </View>
+            <LoadingState message="Loading agency roles..." accentColor="#0D9488" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>

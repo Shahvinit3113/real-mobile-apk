@@ -19,7 +19,7 @@ import {
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import { ILeadItem, ICreateLeadPayload } from '../../leads/interfaces/lead.interface';
 import { leadService } from '../../leads/services/lead.service';
@@ -539,10 +539,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
         }}
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading leads pipeline...</Text>
-            </View>
+            <LoadingState message="Loading leads pipeline..." accentColor="#0D9488" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>

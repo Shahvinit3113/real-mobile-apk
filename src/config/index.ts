@@ -63,4 +63,11 @@ export const ENDPOINTS = {
   CONTACTS: {
     BASE: '/contacts',
   },
+  REPORTS: {
+    PLATFORM: '/reports/platform',
+    AGENCY: '/reports/agency',
+  },
+  SETTINGS: {
+    BASE: '/settings',
+  },
 };

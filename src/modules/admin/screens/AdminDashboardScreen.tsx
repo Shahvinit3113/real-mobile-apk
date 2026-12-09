@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,18 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { Icon } from '../../../components/common/Icon';
 import { colors, spacing, typography } from '../../../theme';
 import { IUserSafe } from '../../auth/interfaces/auth.interface';
+import {
+  reportService,
+  IPlatformReportSummary,
+} from '../../../services/reports/report.service';
+import { organizationService } from '../organizations/services/organization.service';
+import { IOrganizationItem } from '../organizations/interfaces/organization.interface';
 
 interface AdminDashboardScreenProps {
   user?: IUserSafe | null;
@@ -20,6 +28,37 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
   user,
   onNavigateTab,
 }) => {
+  const [summary, setSummary] = useState<IPlatformReportSummary | null>(null);
+  const [recentOrgs, setRecentOrgs] = useState<IOrganizationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+
+      const [summaryRes, orgsRes] = await Promise.all([
+        reportService.getPlatformSummary(),
+        organizationService.listOrganizations({ page: 1, limit: 5, status: 'all' }),
+      ]);
+
+      setSummary(summaryRes);
+      setRecentOrgs(orgsRes.data || []);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load platform overview');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
   const userInitials =
     user?.firstName && user?.lastName
       ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
@@ -27,12 +66,25 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
         ? `${user.firstName[0]}`.toUpperCase()
         : 'AD';
 
+  const totalOrgs = summary?.totalOrganizations ?? 0;
+  const activeOrgs = summary?.activeOrganizations ?? 0;
+  const inactiveOrgs = Math.max(0, totalOrgs - activeOrgs);
+  const totalUsers = summary?.totalUsers ?? 0;
+  const totalPlans = summary?.totalPlans ?? 0;
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadDashboard(true)}
+            tintColor="#38BDF8"
+          />
+        }
       >
         {/* Top Master Admin Hero Banner */}
         <View style={styles.heroHeader}>
@@ -75,26 +127,36 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
             </View>
 
             <View style={styles.primaryMetricRow}>
-              <Text style={styles.metricBigNumber}>14</Text>
+              <Text style={styles.metricBigNumber}>{loading ? '—' : totalOrgs}</Text>
               <Text style={styles.metricSubUnit}>Total Tenants</Text>
             </View>
 
             <View style={styles.breakdownRow}>
               <View style={styles.breakdownItem}>
                 <View style={[styles.dotIndicator, { backgroundColor: '#10B981' }]} />
-                <Text style={styles.breakdownText}>12 Active</Text>
+                <Text style={styles.breakdownText}>{activeOrgs} Active</Text>
               </View>
               <View style={styles.breakdownItem}>
                 <View style={[styles.dotIndicator, { backgroundColor: '#F59E0B' }]} />
-                <Text style={styles.breakdownText}>2 Trial / Pending</Text>
+                <Text style={styles.breakdownText}>{inactiveOrgs} Inactive</Text>
               </View>
               <View style={styles.breakdownItem}>
                 <View style={[styles.dotIndicator, { backgroundColor: '#6366F1' }]} />
-                <Text style={styles.breakdownText}>+3 this month</Text>
+                <Text style={styles.breakdownText}>{totalPlans} Plans</Text>
               </View>
             </View>
           </View>
         </View>
+
+        {error && (
+          <TouchableOpacity
+            style={styles.errorBanner}
+            activeOpacity={0.8}
+            onPress={() => loadDashboard(true)}
+          >
+            <Text style={styles.errorBannerText}>{error} — Tap to retry</Text>
+          </TouchableOpacity>
+        )}
 
         {/* 3 Platform Stats Summary Cards */}
         <View style={styles.statsRow}>
@@ -106,7 +168,7 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
             <View style={[styles.statIconWrap, { backgroundColor: '#EFF6FF' }]}>
               <Icon name="building" size={18} color="#2563EB" />
             </View>
-            <Text style={styles.statNumber}>14</Text>
+            <Text style={styles.statNumber}>{loading ? '—' : totalOrgs}</Text>
             <Text style={styles.statLabel}>Organizations</Text>
             <Text style={styles.statSub}>Manage Tenants →</Text>
           </TouchableOpacity>
@@ -119,7 +181,7 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
             <View style={[styles.statIconWrap, { backgroundColor: '#F0FDF4' }]}>
               <Icon name="users" size={18} color="#16A34A" />
             </View>
-            <Text style={styles.statNumber}>158</Text>
+            <Text style={styles.statNumber}>{loading ? '—' : totalUsers}</Text>
             <Text style={styles.statLabel}>Total Users</Text>
             <Text style={styles.statSub}>Across Tenants →</Text>
           </TouchableOpacity>
@@ -127,14 +189,14 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
           <TouchableOpacity
             style={styles.statCard}
             activeOpacity={0.8}
-            onPress={() => onNavigateTab?.('ROLES')}
+            onPress={() => onNavigateTab?.('PLANS')}
           >
             <View style={[styles.statIconWrap, { backgroundColor: '#FAF5FF' }]}>
               <Icon name="shield" size={18} color="#9333EA" />
             </View>
-            <Text style={styles.statNumber}>₹14.8L</Text>
-            <Text style={styles.statLabel}>Monthly MRR</Text>
-            <Text style={styles.statSub}>+22% growth →</Text>
+            <Text style={styles.statNumber}>{loading ? '—' : totalPlans}</Text>
+            <Text style={styles.statLabel}>SaaS Plans</Text>
+            <Text style={styles.statSub}>Configure Tiers →</Text>
           </TouchableOpacity>
         </View>
 
@@ -199,95 +261,76 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
             activeOpacity={0.7}
             onPress={() => onNavigateTab?.('ORGANIZATIONS')}
           >
-            <Text style={styles.seeAllText}>View All (14) →</Text>
+            <Text style={styles.seeAllText}>View All ({totalOrgs}) →</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.orgListContainer}>
-          {[
-            {
-              name: 'Skyline Realty & Properties',
-              code: 'SKYLINE',
-              plan: 'Enterprise',
-              status: 'Active',
-              statusColor: '#10B981',
-              users: 24,
-              joined: 'Oct 2026',
-            },
-            {
-              name: 'Prestige Estates Agency',
-              code: 'PRESTIGE',
-              plan: 'Pro Plan',
-              status: 'Active',
-              statusColor: '#10B981',
-              users: 18,
-              joined: 'Sep 2026',
-            },
-            {
-              name: 'Horizon Land Developers',
-              code: 'HORIZON',
-              plan: 'Growth',
-              status: 'Trial',
-              statusColor: '#F59E0B',
-              users: 8,
-              joined: '3 days ago',
-            },
-            {
-              name: 'Apex Commercial Brokers',
-              code: 'APEX_COMM',
-              plan: 'Enterprise',
-              status: 'Active',
-              statusColor: '#10B981',
-              users: 32,
-              joined: 'Aug 2026',
-            },
-          ].map((org, idx) => (
-            <TouchableOpacity
-              key={`org-card-${idx}`}
-              style={styles.orgCard}
-              activeOpacity={0.8}
-              onPress={() => onNavigateTab?.('ORGANIZATIONS')}
-            >
-              <View style={styles.orgCardAvatar}>
-                <Text style={styles.orgCardAvatarText}>
-                  {org.name.slice(0, 2).toUpperCase()}
-                </Text>
-              </View>
+          {loading ? (
+            <View style={styles.emptyCard}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.emptyCardText}>Loading organizations...</Text>
+            </View>
+          ) : recentOrgs.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyCardText}>No customer organizations found yet.</Text>
+            </View>
+          ) : (
+            recentOrgs.map((org) => {
+              const isOrgActive = org.isActive;
+              const statusLabel = isOrgActive ? 'Active' : 'Inactive';
+              const planLabel = org.planName || org.planCode || 'Standard';
+              const seatsCount = org.userCount ?? 0;
 
-              <View style={styles.orgCardDetails}>
-                <View style={styles.orgCardTopLine}>
-                  <Text style={styles.orgCardName} numberOfLines={1}>
-                    {org.name}
-                  </Text>
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      { backgroundColor: org.statusColor === '#10B981' ? '#DCFCE7' : '#FEF3C7' },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.statusBadgeText,
-                        { color: org.statusColor === '#10B981' ? '#15803D' : '#B45309' },
-                      ]}
-                    >
-                      {org.status}
+              return (
+                <TouchableOpacity
+                  key={org.uid}
+                  style={styles.orgCard}
+                  activeOpacity={0.8}
+                  onPress={() => onNavigateTab?.('ORGANIZATIONS')}
+                >
+                  <View style={styles.orgCardAvatar}>
+                    <Text style={styles.orgCardAvatarText}>
+                      {org.name.slice(0, 2).toUpperCase()}
                     </Text>
                   </View>
-                </View>
 
-                <View style={styles.orgCardMeta}>
-                  <Text style={styles.orgCardCode}>CODE: {org.code}</Text>
-                  <Text style={styles.orgCardDot}>•</Text>
-                  <Text style={styles.orgCardPlan}>{org.plan}</Text>
-                  <Text style={styles.orgCardDot}>•</Text>
-                  <Text style={styles.orgCardUsers}>{org.users} agents</Text>
-                </View>
-              </View>
+                  <View style={styles.orgCardDetails}>
+                    <View style={styles.orgCardTopLine}>
+                      <Text style={styles.orgCardName} numberOfLines={1}>
+                        {org.name}
+                      </Text>
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          { backgroundColor: isOrgActive ? '#DCFCE7' : '#FEF3C7' },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusBadgeText,
+                            { color: isOrgActive ? '#15803D' : '#B45309' },
+                          ]}
+                        >
+                          {statusLabel}
+                        </Text>
+                      </View>
+                    </View>
 
-              <Icon name="chevron-right" size={16} color={colors.gray400} />
-            </TouchableOpacity>
-          ))}
+                    <View style={styles.orgCardMeta}>
+                      <Text style={styles.orgCardCode}>CODE: {org.code}</Text>
+                      <Text style={styles.orgCardDot}>•</Text>
+                      <Text style={styles.orgCardPlan}>{planLabel}</Text>
+                      <Text style={styles.orgCardDot}>•</Text>
+                      <Text style={styles.orgCardUsers}>{seatsCount} users</Text>
+                    </View>
+                  </View>
+
+                  <Icon name="chevron-right" size={16} color={colors.gray400} />
+                </TouchableOpacity>
+              );
+            })
+          )}
         </View>
 
         {/* Manage Button Card */}
@@ -709,5 +752,34 @@ const styles = StyleSheet.create({
     backgroundColor: '#334155',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  errorBanner: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.md,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  errorBannerText: {
+    color: '#B91C1C',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyCardText: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '500',
   },
 });

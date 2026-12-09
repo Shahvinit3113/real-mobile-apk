@@ -12,6 +12,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { Icon } from '../../../components/common/Icon';
+import { LoadingState } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import { IRoleItem } from '../interfaces/role.interface';
 import { roleService } from '../services/role.service';
@@ -443,10 +444,7 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading Platform Roles...</Text>
-            </View>
+            <LoadingState message="Loading platform roles..." accentColor="#7C3AED" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>

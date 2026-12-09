@@ -17,7 +17,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { Icon } from '../../../components/common/Icon';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { spacing, typography } from '../../../theme';
 import {
   IContactItem,
@@ -274,10 +274,7 @@ export const ContactsScreen: React.FC<ContactsScreenProps> = ({ onBack }) => {
         }
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.centerBox}>
-              <ActivityIndicator size="large" color="#0D9488" />
-              <Text style={styles.loadingText}>Loading contacts directory...</Text>
-            </View>
+            <LoadingState message="Loading contacts directory..." accentColor="#0D9488" />
           ) : (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIconCircle}>

@@ -17,7 +17,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { Icon } from '../../../../components/common/Icon';
-import { Button, Input, KeyboardAwareScrollView } from '../../../../components/common';
+import { Button, Input, KeyboardAwareScrollView, LoadingState, DatePickerField } from '../../../../components/common';
 import { colors, spacing, typography } from '../../../../theme';
 import { organizationService } from '../services/organization.service';
 import {
@@ -135,6 +135,23 @@ interface OrganizationsScreenProps {
   onBack?: () => void;
 }
 
+function getLocalYMD(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getNextMonthFirstYMD(): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() + 1, 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}-01`;
+}
+
 export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack }) => {
   const [organizations, setOrganizations] = useState<IOrganizationItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -181,10 +198,12 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
       discountAmount: 0,
       discountReason: '',
       lockedPrice: 1500,
+      startDate: getLocalYMD(0),
       allowedMenuCodes: ['HOME', 'PROPERTIES', 'LEADS', 'VISITS', 'FOLLOW_UPS', 'SETTINGS'],
     },
   });
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
+  const [customStartDateMode, setCustomStartDateMode] = useState(false);
 
   // Edit form state (All details except password)
   const [selectedOrg, setSelectedOrg] = useState<IOrganizationItem | null>(null);
@@ -321,6 +340,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
   const openCreateModal = () => {
     setCreateStep(1);
     setCreateErrors({});
+    setCustomStartDateMode(false);
     setCreateForm({
       name: '',
       code: '',
@@ -707,6 +727,43 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
     );
   };
 
+  // Handle Activate / Inactivate Confirmation
+  const handleToggleStatusPress = (org: IOrganizationItem) => {
+    const nextIsActive = org.isActive ? 0 : 1;
+    const actionLabel = org.isActive ? 'Inactivate' : 'Activate';
+    const message = org.isActive
+      ? `Are you sure you want to inactivate "${org.name}"? Tenant and administrator access will be paused.`
+      : `Are you sure you want to activate "${org.name}"? Tenant and administrator access will be restored.`;
+
+    Alert.alert(`${actionLabel} Organization`, message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: actionLabel,
+        style: org.isActive ? 'destructive' : 'default',
+        onPress: async () => {
+          try {
+            const updated = await organizationService.updateOrganization(org.uid, {
+              isActive: nextIsActive,
+            });
+            if (viewingOrg?.uid === org.uid) {
+              setViewingOrg(updated || { ...org, isActive: nextIsActive === 1 });
+            }
+            Alert.alert(
+              `${actionLabel}d`,
+              `"${org.name}" is now ${nextIsActive === 1 ? 'Active' : 'Inactive'}.`
+            );
+            fetchOrganizations();
+          } catch (err: any) {
+            Alert.alert(
+              `${actionLabel} Failed`,
+              err.message || `Failed to ${actionLabel.toLowerCase()} organization.`
+            );
+          }
+        },
+      },
+    ]);
+  };
+
   // If currently viewing an organization in detail, render the dedicated View Organization screen
   if (viewingOrg) {
     return (
@@ -715,7 +772,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
           org={viewingOrg}
           onBack={() => setViewingOrg(null)}
           onEdit={() => openEditModal(viewingOrg)}
-          onDelete={() => handleDeletePress(viewingOrg)}
+          onToggleStatus={() => handleToggleStatusPress(viewingOrg)}
         />
 
         {/* Modal: Edit Organization */}
@@ -1129,10 +1186,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
         }
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading organizations...</Text>
-            </View>
+            <LoadingState message="Loading organizations..." accentColor="#7C3AED" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>
@@ -1377,7 +1431,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                   />
 
                   <Button
-                    title="Next: Administrator →"
+                    title="Next"
                     onPress={handleProceedToStep2}
                     style={{ marginTop: spacing.md, marginBottom: spacing.sm }}
                   />
@@ -1469,7 +1523,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                     />
 
                     <Button
-                      title="Next: Plan →"
+                      title="Next"
                       onPress={handleProceedToStep3}
                       style={{ flex: 1.6 }}
                     />
@@ -1572,6 +1626,143 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                         </View>
                       </View>
                     </TouchableOpacity>
+                  </View>
+
+                  {/* Plan Start Date & Billing Period */}
+                  <Text style={[styles.sectionHeading, { marginTop: spacing.md }]}>
+                    PLAN START DATE
+                  </Text>
+                  <View style={styles.startDateCard}>
+                    <View style={styles.startDatePresetsGrid}>
+                      {(() => {
+                        const todayStr = getLocalYMD(0);
+                        const plus7Str = getLocalYMD(7);
+                        const nextMonthFirst = getNextMonthFirstYMD();
+                        const currentStart = createForm.subscription?.startDate || todayStr;
+                        const presets = [
+                          { key: 'today', label: 'Today', date: todayStr },
+                          { key: 'plus7', label: '+7 Days', date: plus7Str },
+                          { key: 'next_month', label: '1st Next', date: nextMonthFirst },
+                        ];
+
+                        return (
+                          <>
+                            {presets.map(preset => {
+                              const isSelected = !customStartDateMode && currentStart === preset.date;
+                              return (
+                                <TouchableOpacity
+                                  key={preset.key}
+                                  style={[
+                                    styles.startDateChip,
+                                    isSelected && styles.startDateChipActive,
+                                  ]}
+                                  activeOpacity={0.8}
+                                  onPress={() => {
+                                    setCustomStartDateMode(false);
+                                    setCreateForm(prev => ({
+                                      ...prev,
+                                      subscription: {
+                                        ...prev.subscription,
+                                        startDate: preset.date,
+                                      },
+                                    }));
+                                  }}
+                                >
+                                  <Text
+                                    numberOfLines={1}
+                                    style={[
+                                      styles.startDateChipText,
+                                      isSelected && styles.startDateChipTextActive,
+                                    ]}
+                                  >
+                                    {preset.label}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                            <TouchableOpacity
+                              style={[
+                                styles.startDateChip,
+                                (customStartDateMode ||
+                                  (currentStart !== todayStr &&
+                                    currentStart !== plus7Str &&
+                                    currentStart !== nextMonthFirst)) &&
+                                  styles.startDateChipActive,
+                              ]}
+                              activeOpacity={0.8}
+                              onPress={() => setCustomStartDateMode(true)}
+                            >
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.startDateChipText,
+                                  (customStartDateMode ||
+                                    (currentStart !== todayStr &&
+                                      currentStart !== plus7Str &&
+                                      currentStart !== nextMonthFirst)) &&
+                                    styles.startDateChipTextActive,
+                                ]}
+                              >
+                                Custom
+                              </Text>
+                            </TouchableOpacity>
+                          </>
+                        );
+                      })()}
+                    </View>
+
+                    {(customStartDateMode ||
+                      (() => {
+                        const t = getLocalYMD(0);
+                        const p7 = getLocalYMD(7);
+                        const nm = getNextMonthFirstYMD();
+                        const cur = createForm.subscription?.startDate || t;
+                        return cur !== t && cur !== p7 && cur !== nm;
+                      })()) && (
+                      <DatePickerField
+                        value={createForm.subscription?.startDate || ''}
+                        onChange={val =>
+                          setCreateForm(prev => ({
+                            ...prev,
+                            subscription: { ...prev.subscription, startDate: val },
+                          }))
+                        }
+                        placeholder="Select start date"
+                        accentColor="#7C3AED"
+                      />
+                    )}
+
+                    {/* Computed Billing Period Preview */}
+                    {(() => {
+                      const rawStart = createForm.subscription?.startDate;
+                      const parsed = rawStart ? new Date(rawStart) : new Date();
+                      const startDt = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+                      const endDt = new Date(startDt);
+                      if (createForm.subscription?.billingCycle === 'annual') {
+                        endDt.setFullYear(endDt.getFullYear() + 1);
+                      } else {
+                        endDt.setMonth(endDt.getMonth() + 1);
+                      }
+                      const fmt = (d: Date) =>
+                        d.toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        });
+                      return (
+                        <View style={styles.periodPreviewRow}>
+                          <View style={styles.periodPreviewCol}>
+                            <Text style={styles.periodPreviewLabel}>STARTS ON</Text>
+                            <Text style={styles.periodPreviewVal}>{fmt(startDt)}</Text>
+                          </View>
+                          <Text style={styles.periodPreviewArrow}>→</Text>
+                          <View style={[styles.periodPreviewCol, { alignItems: 'flex-end' }]}>
+                            <Text style={styles.periodPreviewLabel}>RENEWS / EXPIRES</Text>
+                            <Text style={styles.periodPreviewVal}>{fmt(endDt)}</Text>
+                          </View>
+                        </View>
+                      );
+                    })()}
                   </View>
 
                   {/* Seat Quota (Derived from Plan) */}
@@ -2935,5 +3126,73 @@ const styles = StyleSheet.create({
   },
   statusPillTextLocked: {
     color: '#94A3B8',
+  },
+  startDateCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 10,
+  },
+  startDatePresetsGrid: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  startDateChip: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  startDateChipActive: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#7C3AED',
+  },
+  startDateChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+    textAlign: 'center',
+  },
+  startDateChipTextActive: {
+    color: '#FFFFFF',
+  },
+  periodPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  periodPreviewCol: {
+    flex: 1,
+  },
+  periodPreviewLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.4,
+  },
+  periodPreviewVal: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginTop: 2,
+  },
+  periodPreviewArrow: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#7C3AED',
+    marginHorizontal: 8,
   },
 });

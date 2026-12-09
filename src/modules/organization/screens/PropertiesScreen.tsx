@@ -19,7 +19,7 @@ import {
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import { propertyService } from '../../properties/services/property.service';
 import {
@@ -750,10 +750,7 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
         }}
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading property listings...</Text>
-            </View>
+            <LoadingState message="Loading property listings..." accentColor="#0D9488" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>

@@ -18,7 +18,7 @@ import {
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { colors, spacing, typography } from '../../../theme';
 import { organizationService } from '../organizations/services/organization.service';
 import { IOrganizationItem } from '../organizations/interfaces/organization.interface';
@@ -84,8 +84,8 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
   const fetchOrganizations = useCallback(async () => {
     try {
       setIsLoadingOrgs(true);
-      const res = await organizationService.listOrganizations({ page: 1, limit: 100, status: 'all' });
-      const orgList = res.data || [];
+      const res = await organizationService.listOrganizations({ page: 1, limit: 100, status: 'active' });
+      const orgList = (res.data || []).filter(org => org.isActive);
       setOrganizations(orgList);
 
       if (orgList.length > 0) {
@@ -497,10 +497,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
         }}
         ListEmptyComponent={
           isLoadingUsers ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading organization users...</Text>
-            </View>
+            <LoadingState message="Loading users..." accentColor="#7C3AED" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>

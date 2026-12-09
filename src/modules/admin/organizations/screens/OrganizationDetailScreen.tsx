@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,25 @@ import {
   Alert,
   Linking,
   Platform,
+  Modal,
+  TextInput,
+  ActivityIndicator,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Icon } from '../../../../components/common/Icon';
-import { Button } from '../../../../components/common';
+import { DatePickerField } from '../../../../components/common';
 import { colors, spacing, typography } from '../../../../theme';
-import { IOrganizationItem } from '../interfaces/organization.interface';
+import {
+  IOrganizationItem,
+  IOrganizationPaymentsResponse,
+} from '../interfaces/organization.interface';
+import { organizationService } from '../services/organization.service';
 
 interface OrganizationDetailScreenProps {
   org: IOrganizationItem;
   onBack: () => void;
   onEdit: () => void;
-  onDelete: () => void;
+  onToggleStatus: () => void;
 }
 
 const AVATAR_PALETTES = [
@@ -46,9 +54,85 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
   org,
   onBack,
   onEdit,
-  onDelete,
+  onToggleStatus,
 }) => {
   const { palette, initials } = getAvatarDetails(org.name);
+
+  const [paymentsData, setPaymentsData] = useState<IOrganizationPaymentsResponse | null>(null);
+  const [loadingPayments, setLoadingPayments] = useState(false);
+  const [paymentModalVisible, setPaymentModalVisible] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('bank_transfer');
+  const [payRef, setPayRef] = useState('');
+  const getTodayLocalYMD = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const [payDate, setPayDate] = useState(getTodayLocalYMD);
+  const [payNotes, setPayNotes] = useState('');
+
+  const loadPayments = useCallback(async () => {
+    try {
+      setLoadingPayments(true);
+      const res = await organizationService.getOrganizationPayments(org.uid);
+      setPaymentsData(res);
+    } catch {
+      // Fall back to organization summary fields if payments endpoint fails
+    } finally {
+      setLoadingPayments(false);
+    }
+  }, [org.uid]);
+
+  useEffect(() => {
+    loadPayments();
+  }, [loadPayments]);
+
+  const planTotal = paymentsData?.summary.lockedPrice ?? Number(org.lockedPrice ?? org.basePrice ?? 0);
+  const totalPaid = paymentsData?.summary.totalPaid ?? Number(org.totalPaid ?? 0);
+  const dueAmount = paymentsData?.summary.dueAmount ?? Math.max(0, planTotal - totalPaid);
+
+  const openPaymentModal = () => {
+    setPayAmount(dueAmount > 0 ? String(dueAmount) : '');
+    setPayMethod('bank_transfer');
+    setPayRef('');
+    setPayDate(getTodayLocalYMD());
+    setPayNotes('');
+    setPaymentModalVisible(true);
+  };
+
+  const handleRecordPayment = async () => {
+    const amountNum = Number(payAmount.trim());
+    if (!amountNum || Number.isNaN(amountNum) || amountNum <= 0) {
+      Alert.alert('Validation', 'Enter a valid payment amount greater than 0.');
+      return;
+    }
+
+    try {
+      setSavingPayment(true);
+      const updated = await organizationService.recordOrganizationPayment(org.uid, {
+        amount: amountNum,
+        paymentMethod: payMethod,
+        referenceNumber: payRef.trim() || undefined,
+        paymentDate: payDate.trim() || undefined,
+        notes: payNotes.trim() || undefined,
+      });
+      setPaymentsData(updated);
+      setPaymentModalVisible(false);
+      Alert.alert('Recorded', `Payment of ₹${amountNum.toLocaleString('en-IN')} recorded.`);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to record payment.');
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
+  const startDateLabel = org.subscriptionStartDate
+    ? new Date(org.subscriptionStartDate).toLocaleDateString()
+    : 'Not set';
+  const expiryDateLabel = org.subscriptionExpiresAt
+    ? new Date(org.subscriptionExpiresAt).toLocaleDateString()
+    : 'Not set';
 
   const adminFullName =
     org.adminFirstName && org.adminLastName
@@ -165,8 +249,8 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
             <View style={styles.statDivider} />
 
             <View style={styles.statBox}>
-              <Text style={[styles.statNumber, { color: '#00875A' }]}>
-                {org.isActive ? 'Active' : 'Disabled'}
+              <Text style={[styles.statNumber, { color: org.isActive ? '#00875A' : '#64748B' }]}>
+                {org.isActive ? 'Active' : 'Inactive'}
               </Text>
               <Text style={styles.statLabel}>Access Status</Text>
             </View>
@@ -199,6 +283,18 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
               <Text style={styles.billingCycleBadgeText}>
                 {(org.billingCycle || 'monthly').toUpperCase()}
               </Text>
+            </View>
+          </View>
+
+          {/* Plan Dates */}
+          <View style={styles.planDatesRow}>
+            <View style={styles.planDateBox}>
+              <Text style={styles.planDateLabel}>START DATE</Text>
+              <Text style={styles.planDateVal}>{startDateLabel}</Text>
+            </View>
+            <View style={styles.planDateBox}>
+              <Text style={styles.planDateLabel}>RENEWAL / EXPIRY</Text>
+              <Text style={styles.planDateVal}>{expiryDateLabel}</Text>
             </View>
           </View>
 
@@ -248,6 +344,64 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
               This brokerage is locked at ₹{Number(org.lockedPrice ?? 1500).toLocaleString('en-IN')}/{org.billingCycle === 'annual' ? 'yr' : 'mo'}. Future platform price adjustments will not affect their rate.
             </Text>
           </View>
+        </View>
+
+        {/* Plan Payments & Dues Card */}
+        <View style={styles.sectionCard}>
+          <View style={styles.paymentsHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={[styles.sectionIconCircle, { backgroundColor: '#ECFDF5' }]}>
+                <Text style={{ fontSize: 13 }}>💳</Text>
+              </View>
+              <Text style={[styles.sectionTitle, { color: '#047857' }]}>PAYMENTS & DUES</Text>
+            </View>
+            <TouchableOpacity style={styles.recordPayBtn} onPress={openPaymentModal} activeOpacity={0.8}>
+              <Text style={styles.recordPayBtnText}>+ Record Payment</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.duesSummaryRow}>
+            <View style={styles.duesBox}>
+              <Text style={styles.duesLabel}>PLAN TOTAL</Text>
+              <Text style={styles.duesValue}>₹{planTotal.toLocaleString('en-IN')}</Text>
+            </View>
+            <View style={styles.duesBox}>
+              <Text style={styles.duesLabel}>PAID</Text>
+              <Text style={[styles.duesValue, { color: '#15803D' }]}>
+                ₹{totalPaid.toLocaleString('en-IN')}
+              </Text>
+            </View>
+            <View style={styles.duesBox}>
+              <Text style={styles.duesLabel}>DUES</Text>
+              <Text style={[styles.duesValue, { color: dueAmount > 0 ? '#DC2626' : '#15803D' }]}>
+                ₹{dueAmount.toLocaleString('en-IN')}
+              </Text>
+            </View>
+          </View>
+
+          {loadingPayments ? (
+            <ActivityIndicator size="small" color="#047857" style={{ marginVertical: 12 }} />
+          ) : (paymentsData?.payments || []).length === 0 ? (
+            <Text style={styles.noPaymentsText}>No payments recorded yet for this organization.</Text>
+          ) : (
+            <View style={styles.paymentHistoryList}>
+              {(paymentsData?.payments || []).map(p => (
+                <View key={p.uid} style={styles.paymentRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.paymentMethodText}>
+                      {p.paymentMethod.replace(/_/g, ' ').toUpperCase()}
+                      {p.referenceNumber ? ` • ${p.referenceNumber}` : ''}
+                    </Text>
+                    <Text style={styles.paymentDateText}>
+                      {new Date(p.paymentDate).toLocaleDateString()}
+                      {p.notes ? ` — ${p.notes}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={styles.paymentAmtText}>+₹{p.amount.toLocaleString('en-IN')}</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Primary Administrator Section */}
@@ -343,21 +497,123 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
 
         {/* Actions Section */}
         <View style={styles.actionsCard}>
-          <Button
-            title="Edit Organization Details"
-            onPress={onEdit}
-            style={{ marginBottom: spacing.sm }}
-          />
-
           <TouchableOpacity
-            style={styles.deleteButton}
-            onPress={onDelete}
+            style={org.isActive ? styles.inactivateButton : styles.activateButton}
+            onPress={onToggleStatus}
             activeOpacity={0.7}
           >
-            <Text style={styles.deleteButtonText}>Delete Organization</Text>
+            <Text style={org.isActive ? styles.inactivateButtonText : styles.activateButtonText}>
+              {org.isActive ? 'Inactivate Organization' : 'Activate Organization'}
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Record Payment Modal */}
+      <Modal
+        visible={paymentModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPaymentModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Record Payment</Text>
+              <TouchableOpacity onPress={() => setPaymentModalVisible(false)}>
+                <Icon name="x" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalFieldLabel}>Amount (₹) *</Text>
+              <TextInput
+                style={styles.modalInput}
+                keyboardType="numeric"
+                placeholder="e.g. 1500"
+                placeholderTextColor="#94A3B8"
+                value={payAmount}
+                onChangeText={setPayAmount}
+              />
+
+              <Text style={styles.modalFieldLabel}>Payment Method</Text>
+              <View style={styles.methodChipsRow}>
+                {[
+                  { key: 'bank_transfer', label: 'Bank Transfer' },
+                  { key: 'upi', label: 'UPI' },
+                  { key: 'card', label: 'Card' },
+                  { key: 'cash', label: 'Cash' },
+                  { key: 'cheque', label: 'Cheque' },
+                ].map(m => {
+                  const selected = payMethod === m.key;
+                  return (
+                    <TouchableOpacity
+                      key={m.key}
+                      style={[styles.methodChip, selected && styles.methodChipSelected]}
+                      onPress={() => setPayMethod(m.key)}
+                    >
+                      <Text style={[styles.methodChipText, selected && styles.methodChipTextSelected]}>
+                        {m.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <DatePickerField
+                label="Payment Date"
+                value={payDate}
+                onChange={setPayDate}
+                placeholder="Select payment date"
+                accentColor="#047857"
+              />
+
+              <Text style={styles.modalFieldLabel}>Reference / UTR Number</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Optional transaction reference"
+                placeholderTextColor="#94A3B8"
+                value={payRef}
+                onChangeText={setPayRef}
+              />
+
+              <Text style={styles.modalFieldLabel}>Notes</Text>
+              <TextInput
+                style={[styles.modalInput, { minHeight: 68, textAlignVertical: 'top' }]}
+                placeholder="Optional remarks..."
+                placeholderTextColor="#94A3B8"
+                multiline
+                value={payNotes}
+                onChangeText={setPayNotes}
+              />
+            </ScrollView>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setPaymentModalVisible(false)}
+                disabled={savingPayment}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSaveBtn, savingPayment && { opacity: 0.7 }]}
+                onPress={handleRecordPayment}
+                disabled={savingPayment}
+              >
+                {savingPayment ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Save</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 };
@@ -653,7 +909,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 20,
   },
-  deleteButton: {
+  inactivateButton: {
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -662,8 +918,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FECACA',
   },
-  deleteButtonText: {
+  inactivateButtonText: {
     color: '#DC2626',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  activateButton: {
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  activateButtonText: {
+    color: '#15803D',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -785,6 +1055,205 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#15803D',
     lineHeight: 16,
+  },
+  planDatesRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 14,
+  },
+  planDateBox: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  planDateLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+    marginBottom: 2,
+  },
+  planDateVal: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  paymentsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  recordPayBtn: {
+    backgroundColor: '#047857',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  recordPayBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  duesSummaryRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  duesBox: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  duesLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  duesValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginTop: 2,
+  },
+  noPaymentsText: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+    paddingVertical: 10,
+  },
+  paymentHistoryList: {
+    gap: 8,
+  },
+  paymentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  paymentMethodText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  paymentDateText: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  paymentAmtText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#15803D',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '85%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  modalBody: {
+    padding: 20,
+    gap: 10,
+  },
+  modalFieldLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  modalInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#0F172A',
+  },
+  methodChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  methodChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  methodChipSelected: {
+    backgroundColor: '#047857',
+    borderColor: '#047857',
+  },
+  methodChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  methodChipTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  modalSaveBtn: {
+    flex: 2,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#047857',
+    alignItems: 'center',
+  },
+  modalSaveText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
 

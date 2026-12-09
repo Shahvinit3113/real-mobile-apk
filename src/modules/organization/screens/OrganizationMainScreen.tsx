@@ -113,7 +113,7 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
         ) : activeTab === 'CONTACTS' ? (
           <ContactsScreen onBack={handleBack} />
         ) : activeTab === 'TEAM_MANAGEMENT' ? (
-          <TeamScreen onBack={handleBack} />
+          <TeamScreen onBack={handleBack} onManageUsers={() => navigateTo('USERS')} />
         ) : activeTab === 'USERS' ? (
           <OrganizationUsersScreen onBack={handleBack} />
         ) : activeTab === 'ROLES' ? (

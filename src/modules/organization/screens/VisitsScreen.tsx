@@ -19,7 +19,7 @@ import {
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState, DatePickerField } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import {
   ISiteVisitItem,
@@ -728,10 +728,7 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
         // ═══════════════════════════════════════════════════════════════════
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading site visits...</Text>
-            </View>
+            <LoadingState message="Loading site visits..." accentColor="#0D9488" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>
@@ -1041,7 +1038,13 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
                   );
                 })}
               </View>
-              <Input label="Date" placeholder="YYYY-MM-DD" value={rescheduleDate} onChangeText={setRescheduleDate} />
+              <DatePickerField
+                label="Date"
+                value={rescheduleDate}
+                onChange={setRescheduleDate}
+                placeholder="Select date"
+                accentColor="#0D9488"
+              />
 
               <Text style={styles.formSectionLabel}>NEW TIME SLOT *</Text>
               <View style={styles.presetsWrap}>
@@ -1228,11 +1231,13 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
                       );
                     })}
                   </View>
-                  <Input
+                  <DatePickerField
                     label="Date"
-                    placeholder="YYYY-MM-DD"
                     value={feedbackFollowUpDate}
-                    onChangeText={setFeedbackFollowUpDate}
+                    onChange={setFeedbackFollowUpDate}
+                    placeholder="Select follow-up date"
+                    accentColor="#0D9488"
+                    allowClear
                   />
 
                   <Text style={styles.formSectionLabel}>FOLLOW-UP TIME</Text>
@@ -1265,7 +1270,7 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
                 <Text style={styles.modalCancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <Button
-                title="Save & Complete"
+                title="Save"
                 onPress={handleSubmitFeedback}
                 loading={isSubmittingFeedback}
                 style={{ flex: 1, marginLeft: 10 }}

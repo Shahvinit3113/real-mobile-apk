@@ -17,7 +17,7 @@ import {
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import { organizationService } from '../organizations/services/organization.service';
 import { IPlanDefinition } from '../organizations/interfaces/organization.interface';
@@ -725,10 +725,7 @@ export const AdminPlansScreen: React.FC<AdminPlansScreenProps> = ({ onBack }) =>
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading SaaS Plans...</Text>
-            </View>
+            <LoadingState message="Loading SaaS plans..." accentColor="#7C3AED" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>

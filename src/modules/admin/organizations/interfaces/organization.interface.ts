@@ -22,8 +22,11 @@ export interface IOrganizationItem {
   planCode?: string;
   planName?: string;
   subscriptionStatus?: string;
+  subscriptionStartDate?: string;
   subscriptionExpiresAt?: string;
   lockedPrice?: number;
+  totalPaid?: number;
+  dueAmount?: number;
   basePrice?: number;
   discountType?: 'none' | 'percentage' | 'flat';
   discountAmount?: number;
@@ -56,6 +59,7 @@ export interface ICreateOrganizationSubscriptionPayload {
   discountAmount?: number;
   discountReason?: string;
   lockedPrice?: number;
+  startDate?: string;
   allowedMenuCodes?: string[];
 }
 
@@ -85,6 +89,7 @@ export interface IUpdateOrganizationSubscriptionPayload {
   discountReason?: string;
   lockedPrice?: number;
   subscriptionStatus?: string;
+  startDate?: string;
   allowedMenuCodes?: string[];
 }
 
@@ -94,6 +99,40 @@ export interface IUpdateOrganizationPayload {
   isActive?: number;
   adminUser?: IUpdateAdminUserPayload;
   subscription?: IUpdateOrganizationSubscriptionPayload;
+}
+
+export interface IOrganizationPayment {
+  uid: string;
+  tenantUid: string;
+  subscriptionUid?: string | null;
+  amount: number;
+  paymentMethod: string;
+  referenceNumber?: string | null;
+  paymentDate: string;
+  notes?: string | null;
+  recordedBy?: string | null;
+  createdAt: string;
+}
+
+export interface IRecordOrganizationPaymentPayload {
+  amount: number;
+  paymentMethod?: string;
+  referenceNumber?: string;
+  paymentDate?: string;
+  notes?: string;
+}
+
+export interface IOrganizationPaymentsResponse {
+  summary: {
+    planName?: string;
+    billingCycle?: string;
+    subscriptionStartDate?: string;
+    subscriptionExpiresAt?: string;
+    lockedPrice: number;
+    totalPaid: number;
+    dueAmount: number;
+  };
+  payments: IOrganizationPayment[];
 }
 
 export interface IOrganizationListQuery {

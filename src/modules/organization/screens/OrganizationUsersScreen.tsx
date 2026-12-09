@@ -18,7 +18,7 @@ import {
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { KeyboardAwareScrollView } from '../../../components/common';
+import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { adminUsersService, IAdminUserItem } from '../../admin/services/adminUsers.service';
@@ -565,10 +565,7 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
         }}
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.emptyContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading team users...</Text>
-            </View>
+            <LoadingState message="Loading team users..." accentColor="#0D9488" />
           ) : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconBox}>
