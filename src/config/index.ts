@@ -1,6 +1,5 @@
-// Use 'localhost' which works with `adb reverse tcp:5000 tcp:5000` on physical devices, and also on iOS
 const DEFAULT_LOCAL_HOST = 'localhost';
-
+const LIVE_API_BASE_URL = 'https://broker-api-kmo7.onrender.com/api/v1';
 
 // Centralized App Brand & Metadata Constants
 export const APP_CONFIG = {
@@ -11,10 +10,10 @@ export const APP_CONFIG = {
 } as const;
 
 export const ENV = {
-  // Local API (run `adb reverse tcp:5000 tcp:5000` for Android physical device / emulator)
-  API_BASE_URL: `http://${DEFAULT_LOCAL_HOST}:5000/api/v1`,
+  // Use local API in __DEV__ (with `adb reverse tcp:5000 tcp:5000`) and live Render API in release builds
+  API_BASE_URL: __DEV__ ? `http://${DEFAULT_LOCAL_HOST}:5000/api/v1` : LIVE_API_BASE_URL,
   TIMEOUT: 20000,
-  APP_ENV: 'development',
+  APP_ENV: __DEV__ ? 'development' : 'production',
   APP_NAME: APP_CONFIG.NAME,
 };
 
