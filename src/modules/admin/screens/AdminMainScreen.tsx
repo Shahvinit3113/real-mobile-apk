@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, StyleSheet, StatusBar, BackHandler, Alert } from 'react-native';
+import { View, StyleSheet, StatusBar, BackHandler } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { colors } from '../../../theme';
@@ -60,7 +61,7 @@ export const AdminMainScreen: React.FC<AdminMainScreenProps> = () => {
     }
 
     // At root HOME: confirm before closing app
-    Alert.alert(
+    Swal.alert(
       'Exit App',
       'Are you sure you want to exit the app?',
       [

@@ -7,8 +7,8 @@ import {
   TouchableOpacity,
   Switch,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { LoadingState } from '../../../components/common';
 import { spacing, typography } from '../../../theme';
@@ -78,7 +78,7 @@ export const OrganizationSettingsScreen: React.FC<OrganizationSettingsScreenProp
       await settingsService.updateSettings({ [key]: value });
     } catch (err: any) {
       setSettings((prev) => ({ ...prev, [key]: previous }));
-      Alert.alert('Save Failed', err?.message || 'Could not update setting');
+      Swal.alert('Save Failed', err?.message || 'Could not update setting');
     } finally {
       setSavingKey(null);
     }

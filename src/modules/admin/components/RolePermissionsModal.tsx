@@ -7,8 +7,8 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { colors, spacing } from '../../../theme';
 import { IRoleItem, IRoleMenuPermissionItem } from '../interfaces/role.interface';
@@ -45,7 +45,7 @@ export const RolePermissionsModal: React.FC<RolePermissionsModalProps> = ({
       const data = await roleService.getRolePermissions(role.uid);
       setPermissions(data);
     } catch (err: any) {
-      Alert.alert(
+      Swal.alert(
         'Failed to Load Permissions',
         err?.message || 'Could not retrieve permissions for this role.'
       );
@@ -152,14 +152,14 @@ export const RolePermissionsModal: React.FC<RolePermissionsModalProps> = ({
           canDelete: p.canDelete,
         }))
       );
-      Alert.alert(
+      Swal.alert(
         'Permissions Saved',
         `Access matrix for role "${role.name}" was successfully updated.`
       );
       onSuccess?.();
       onClose();
     } catch (err: any) {
-      Alert.alert('Save Failed', err?.message || 'Could not update role permissions.');
+      Swal.alert('Save Failed', err?.message || 'Could not update role permissions.');
     } finally {
       setSaving(false);
     }

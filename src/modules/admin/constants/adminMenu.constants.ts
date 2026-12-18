@@ -63,16 +63,6 @@ export const ADMIN_MORE_MENUS: IAdminMenuItem[] = [
     sortOrder: 5,
   },
   {
-    code: 'ITEMS',
-    name: 'Items & Catalog',
-    subtitle: 'Platform items and inventory catalog',
-    icon: 'box',
-    route: '/admin/items',
-    isMore: 1,
-    isOrganization: 0,
-    sortOrder: 6,
-  },
-  {
     code: 'REPORTS_ANALYTICS',
     name: 'Platform Analytics',
     subtitle: 'Tenant growth, usage and performance',
@@ -119,11 +109,11 @@ export function getPartitionedAdminMenus(permissions?: IMenuPermissionItem[]): {
     };
   }
 
-  // Filter only Admin menus (is_organization === 0 and can_view === 1, excluding NOTIFICATIONS)
+  // Filter only Admin menus (is_organization === 0 and can_view === 1, excluding NOTIFICATIONS and hidden ITEMS)
   const adminPerms = permissions.filter(p => {
     const isOrg = Number((p as any).is_organization ?? (p as any).isOrganization ?? 0);
     const canView = Number((p as any).can_view ?? (p as any).canView ?? 1);
-    return isOrg === 0 && canView === 1 && p.code !== 'NOTIFICATIONS';
+    return isOrg === 0 && canView === 1 && p.code !== 'NOTIFICATIONS' && p.code !== 'ITEMS';
   });
 
   if (adminPerms.length === 0) {

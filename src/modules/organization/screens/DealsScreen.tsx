@@ -10,11 +10,11 @@ import {
   Modal,
   ActivityIndicator,
   RefreshControl,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { spacing, typography } from '../../../theme';
@@ -294,16 +294,16 @@ export const DealsScreen: React.FC<DealsScreenProps> = ({ onBack }) => {
   const handleCreateDeal = async () => {
     setHasAttemptedCreate(true);
     if (!leadUid) {
-      Alert.alert('Select Buyer', 'Please select a buyer / lead.');
+      Swal.alert('Select Buyer', 'Please select a buyer / lead.');
       return;
     }
     if (!propertyUid) {
-      Alert.alert('Select Property', 'Please select a property.');
+      Swal.alert('Select Property', 'Please select a property.');
       return;
     }
     const dealValue = Number(dealValueText);
     if (!dealValue || dealValue <= 0) {
-      Alert.alert('Invalid Deal Value', 'Please enter a valid deal value.');
+      Swal.alert('Invalid Deal Value', 'Please enter a valid deal value.');
       return;
     }
 
@@ -331,9 +331,9 @@ export const DealsScreen: React.FC<DealsScreenProps> = ({ onBack }) => {
       } else {
         fetchDeals();
       }
-      Alert.alert('Deal Created', 'Deal and commission schedule saved.');
+      Swal.alert('Deal Created', 'Deal and commission schedule saved.');
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to create deal.');
+      Swal.alert('Error', err?.response?.data?.message || err?.message || 'Failed to create deal.');
     } finally {
       setIsSubmittingCreate(false);
     }
@@ -346,7 +346,7 @@ export const DealsScreen: React.FC<DealsScreenProps> = ({ onBack }) => {
       await dealService.updateDeal(deal.uid, { stage: meta.next });
       fetchDeals();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to update deal stage.');
+      Swal.alert('Error', err?.message || 'Failed to update deal stage.');
     }
   };
 
@@ -363,7 +363,7 @@ export const DealsScreen: React.FC<DealsScreenProps> = ({ onBack }) => {
     if (!paymentDeal) return;
     const amount = Number(paymentAmountText);
     if (!amount || amount <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid payment amount.');
+      Swal.alert('Invalid Amount', 'Please enter a valid payment amount.');
       return;
     }
     try {
@@ -376,16 +376,16 @@ export const DealsScreen: React.FC<DealsScreenProps> = ({ onBack }) => {
       });
       setIsPaymentModalVisible(false);
       fetchDeals();
-      Alert.alert('Payment Recorded', `${formatINR(amount)} recorded against ${paymentDeal.propertyTitle}.`);
+      Swal.alert('Payment Recorded', `${formatINR(amount)} recorded against ${paymentDeal.propertyTitle}.`);
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to record payment.');
+      Swal.alert('Error', err?.response?.data?.message || err?.message || 'Failed to record payment.');
     } finally {
       setIsSubmittingPayment(false);
     }
   };
 
   const handleDeleteDeal = (deal: IDealItem) => {
-    Alert.alert('Delete Deal', `Remove deal for ${deal.propertyTitle}?`, [
+    Swal.alert('Delete Deal', `Remove deal for ${deal.propertyTitle}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -395,7 +395,7 @@ export const DealsScreen: React.FC<DealsScreenProps> = ({ onBack }) => {
             await dealService.deleteDeal(deal.uid);
             fetchDeals();
           } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Failed to delete deal.');
+            Swal.alert('Error', err?.message || 'Failed to delete deal.');
           }
         },
       },

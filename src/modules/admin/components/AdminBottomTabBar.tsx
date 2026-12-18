@@ -27,10 +27,12 @@ export const AdminBottomTabBar: React.FC<AdminBottomTabBarProps> = ({
             activeOpacity={0.7}
             onPress={() => onSelectTab(menu.code)}
           >
-            <View style={[styles.iconWrapper, isActive && styles.activeIconWrapper]}>
+            {isActive && <View style={styles.activeTopBar} />}
+            <View style={styles.iconWrapper}>
               <Icon
                 name={menu.icon}
-                size={21}
+                size={24}
+                strokeWidth={isActive ? 2.25 : 1.75}
                 color={isActive ? colors.primary : colors.gray400}
               />
             </View>
@@ -43,7 +45,6 @@ export const AdminBottomTabBar: React.FC<AdminBottomTabBarProps> = ({
             >
               {menu.name}
             </Text>
-            {isActive && <View style={styles.activeIndicator} />}
           </TouchableOpacity>
         );
       })}
@@ -55,10 +56,12 @@ export const AdminBottomTabBar: React.FC<AdminBottomTabBarProps> = ({
         activeOpacity={0.7}
         onPress={() => onSelectTab('MORE')}
       >
-        <View style={[styles.iconWrapper, activeTab === 'MORE' && styles.activeIconWrapper]}>
+        {activeTab === 'MORE' && <View style={styles.activeTopBar} />}
+        <View style={styles.iconWrapper}>
           <Icon
             name="grid"
-            size={21}
+            size={24}
+            strokeWidth={activeTab === 'MORE' ? 2.25 : 1.75}
             color={activeTab === 'MORE' ? colors.primary : colors.gray400}
           />
         </View>
@@ -71,7 +74,6 @@ export const AdminBottomTabBar: React.FC<AdminBottomTabBarProps> = ({
         >
           More
         </Text>
-        {activeTab === 'MORE' && <View style={styles.activeIndicator} />}
       </TouchableOpacity>
     </View>
   );
@@ -80,38 +82,44 @@ export const AdminBottomTabBar: React.FC<AdminBottomTabBarProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    height: Platform.OS === 'ios' ? 78 : 64,
+    height: Platform.OS === 'ios' ? 88 : 74,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
-    paddingBottom: Platform.OS === 'ios' ? 16 : 6,
+    paddingBottom: Platform.OS === 'ios' ? 20 : 10,
     paddingTop: 6,
+    paddingHorizontal: 4,
     justifyContent: 'space-around',
     alignItems: 'center',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
+    elevation: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.06,
-    shadowRadius: 4,
+    shadowRadius: 8,
   },
   tabItem: {
     flex: 1,
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
     position: 'relative',
   },
-  iconWrapper: {
-    padding: 3,
-    borderRadius: 8,
+  activeTopBar: {
+    position: 'absolute',
+    top: -6,
+    width: 28,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.primary,
   },
-  activeIconWrapper: {
-    backgroundColor: '#EFF6FF',
+  iconWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabLabel: {
     ...typography.caption,
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 12,
+    marginTop: 4,
     fontWeight: '500',
   },
   activeTabLabel: {
@@ -120,13 +128,5 @@ const styles = StyleSheet.create({
   },
   inactiveTabLabel: {
     color: colors.gray400,
-  },
-  activeIndicator: {
-    position: 'absolute',
-    bottom: -4,
-    width: 20,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.primary,
   },
 });

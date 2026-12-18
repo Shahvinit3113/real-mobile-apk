@@ -5,9 +5,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { colors, spacing, typography } from '../../../theme';
 import { IUserSafe, IMenuPermissionItem } from '../../auth/interfaces/auth.interface';
@@ -45,9 +45,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     setIsRefreshing(true);
     try {
       await onRefresh();
-      Alert.alert('Refreshed', 'User profile and permissions refreshed.');
+      Swal.alert('Refreshed', 'User profile and permissions refreshed.');
     } catch {
-      Alert.alert('Error', 'Failed to refresh user profile.');
+      Swal.alert('Error', 'Failed to refresh user profile.');
     } finally {
       setIsRefreshing(false);
     }

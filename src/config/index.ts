@@ -10,9 +10,9 @@ export const APP_CONFIG = {
 } as const;
 
 export const ENV = {
-  // Use local API in __DEV__ (with `adb reverse tcp:5000 tcp:5000`) and live Render API in release builds
-  API_BASE_URL: __DEV__ ? `http://${DEFAULT_LOCAL_HOST}:5000/api/v1` : LIVE_API_BASE_URL,
-  TIMEOUT: 20000,
+  // Always use live Render API
+  API_BASE_URL: LIVE_API_BASE_URL,
+  TIMEOUT: 60000,
   APP_ENV: __DEV__ ? 'development' : 'production',
   APP_NAME: APP_CONFIG.NAME,
 };

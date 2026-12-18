@@ -11,11 +11,11 @@ import {
   ActivityIndicator,
   RefreshControl,
   Linking,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { KeyboardAwareScrollView, LoadingState } from '../../../components/common';
 import { spacing, typography } from '../../../theme';
@@ -138,11 +138,11 @@ export const ContactsScreen: React.FC<ContactsScreenProps> = ({ onBack }) => {
   const handleSave = async () => {
     setHasAttempted(true);
     if (!name.trim()) {
-      Alert.alert('Name Required', 'Please enter contact name.');
+      Swal.alert('Name Required', 'Please enter contact name.');
       return;
     }
     if (!phone.trim()) {
-      Alert.alert('Phone Required', 'Please enter phone number.');
+      Swal.alert('Phone Required', 'Please enter phone number.');
       return;
     }
 
@@ -165,14 +165,14 @@ export const ContactsScreen: React.FC<ContactsScreenProps> = ({ onBack }) => {
       setIsModalVisible(false);
       fetchContacts();
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save contact.');
+      Swal.alert('Error', err?.response?.data?.message || err?.message || 'Failed to save contact.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDelete = (item: IContactItem) => {
-    Alert.alert('Delete Contact', `Remove ${item.name} from contacts?`, [
+    Swal.alert('Delete Contact', `Remove ${item.name} from contacts?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -182,7 +182,7 @@ export const ContactsScreen: React.FC<ContactsScreenProps> = ({ onBack }) => {
             await contactService.deleteContact(item.uid);
             fetchContacts();
           } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Failed to delete contact.');
+            Swal.alert('Error', err?.message || 'Failed to delete contact.');
           }
         },
       },

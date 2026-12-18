@@ -10,10 +10,10 @@ import {
   RefreshControl,
   ActivityIndicator,
   Linking,
-  Alert,
   BackHandler,
   Platform,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { LoadingState } from '../../../components/common';
 import { colors, spacing, typography } from '../../../theme';
@@ -240,7 +240,7 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
 
   const handleClearAll = () => {
     if (notifications.length === 0) return;
-    Alert.alert(
+    Swal.alert(
       'Clear Notifications',
       'Are you sure you want to dismiss all notifications in this view?',
       [
@@ -257,24 +257,24 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
   // Direct Communication actions
   const handleCall = (phone?: string) => {
     if (!phone) {
-      Alert.alert('Phone Unavailable', 'No valid contact number registered for this alert.');
+      Swal.alert('Phone Unavailable', 'No valid contact number registered for this alert.');
       return;
     }
     const cleanNumber = phone.replace(/[^\d+]/g, '');
     Linking.openURL(`tel:${cleanNumber}`).catch(() => {
-      Alert.alert('Error', 'Unable to initiate phone call on this device.');
+      Swal.alert('Error', 'Unable to initiate phone call on this device.');
     });
   };
 
   const handleWhatsApp = (phone?: string, clientName?: string) => {
     if (!phone) {
-      Alert.alert('Phone Unavailable', 'No WhatsApp number available for this contact.');
+      Swal.alert('Phone Unavailable', 'No WhatsApp number available for this contact.');
       return;
     }
     const cleanNumber = phone.replace(/[^\d]/g, '');
     const text = encodeURIComponent(`Hello ${clientName || ''}, following up with you from Skyline Realty.`);
     Linking.openURL(`whatsapp://send?phone=${cleanNumber}&text=${text}`).catch(() => {
-      Alert.alert('WhatsApp Error', 'Please ensure WhatsApp is installed on your device.');
+      Swal.alert('WhatsApp Error', 'Please ensure WhatsApp is installed on your device.');
     });
   };
 

@@ -7,12 +7,12 @@ import {
   StyleSheet,
   Image,
   Linking,
-  Alert,
   BackHandler,
   Animated,
   StatusBar,
   Platform,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { IPropertyItem } from '../../properties/interfaces/property.interface';
 import { Icon } from '../../../components/common/Icon';
 
@@ -75,7 +75,7 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
   // Phone dialer
   const handleCallOwner = () => {
     if (!property.ownerPhone) {
-      Alert.alert('No Phone', 'No contact phone number is available for this owner.');
+      Swal.alert('No Phone', 'No contact phone number is available for this owner.');
       return;
     }
     Linking.openURL(`tel:${property.ownerPhone}`).catch(err => {
@@ -86,7 +86,7 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
   // Email client
   const handleEmailOwner = () => {
     if (!property.ownerEmail) {
-      Alert.alert('No Email', 'No contact email address is available for this owner.');
+      Swal.alert('No Email', 'No contact email address is available for this owner.');
       return;
     }
     Linking.openURL(`mailto:${property.ownerEmail}?subject=Inquiry on ${encodeURIComponent(property.title)}`).catch(

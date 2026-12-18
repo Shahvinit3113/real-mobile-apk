@@ -8,8 +8,8 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
-  Alert,
 } from 'react-native';
+import { Swal } from '../common/SwalModal';
 import { Icon } from '../common/Icon';
 import { colors, spacing } from '../../theme';
 
@@ -42,7 +42,7 @@ export const ScreenTemplate: React.FC<ScreenTemplateProps> = ({ onBack }) => {
       // const res = await yourService.listItems({ search, status: selectedFilter });
       // setItems(res);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to load items.');
+      Swal.alert('Error', err?.message || 'Failed to load items.');
     } finally {
       setLoading(false);
       setRefreshing(false);

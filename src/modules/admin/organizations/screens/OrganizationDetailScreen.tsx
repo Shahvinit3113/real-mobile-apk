@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   Linking,
   Platform,
   Modal,
@@ -13,6 +12,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Swal } from '../../../../components/common/SwalModal';
 import { Icon } from '../../../../components/common/Icon';
 import { DatePickerField } from '../../../../components/common';
 import { colors, spacing, typography } from '../../../../theme';
@@ -104,7 +104,7 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
   const handleRecordPayment = async () => {
     const amountNum = Number(payAmount.trim());
     if (!amountNum || Number.isNaN(amountNum) || amountNum <= 0) {
-      Alert.alert('Validation', 'Enter a valid payment amount greater than 0.');
+      Swal.alert('Validation', 'Enter a valid payment amount greater than 0.');
       return;
     }
 
@@ -119,9 +119,9 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
       });
       setPaymentsData(updated);
       setPaymentModalVisible(false);
-      Alert.alert('Recorded', `Payment of ₹${amountNum.toLocaleString('en-IN')} recorded.`);
+      Swal.alert('Recorded', `Payment of ₹${amountNum.toLocaleString('en-IN')} recorded.`);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to record payment.');
+      Swal.alert('Error', err?.message || 'Failed to record payment.');
     } finally {
       setSavingPayment(false);
     }
@@ -151,21 +151,21 @@ export const OrganizationDetailScreen: React.FC<OrganizationDetailScreenProps> =
 
   const handleCall = () => {
     if (!org.adminPhone) {
-      Alert.alert('No Phone', 'No phone number is registered for this administrator.');
+      Swal.alert('No Phone', 'No phone number is registered for this administrator.');
       return;
     }
     Linking.openURL(`tel:${org.adminPhone}`).catch(() => {
-      Alert.alert('Error', 'Unable to initiate phone call on this device.');
+      Swal.alert('Error', 'Unable to initiate phone call on this device.');
     });
   };
 
   const handleEmail = () => {
     if (!org.adminEmail) {
-      Alert.alert('No Email', 'No work email is registered for this administrator.');
+      Swal.alert('No Email', 'No work email is registered for this administrator.');
       return;
     }
     Linking.openURL(`mailto:${org.adminEmail}`).catch(() => {
-      Alert.alert('Error', 'Unable to open mail client on this device.');
+      Swal.alert('Error', 'Unable to open mail client on this device.');
     });
   };
 

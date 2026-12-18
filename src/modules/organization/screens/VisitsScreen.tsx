@@ -11,11 +11,11 @@ import {
   ActivityIndicator,
   RefreshControl,
   Linking,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -307,7 +307,7 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
       await visitService.updateStatus(visit.uid, newStatus);
       fetchVisits();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to update status.');
+      Swal.alert('Error', err?.message || 'Failed to update status.');
     }
   };
 
@@ -344,9 +344,9 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
       } else {
         fetchVisits();
       }
-      Alert.alert('Rescheduled', 'The site visit has been rescheduled.');
+      Swal.alert('Rescheduled', 'The site visit has been rescheduled.');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to reschedule visit.');
+      Swal.alert('Error', err?.message || 'Failed to reschedule visit.');
     } finally {
       setIsSubmittingReschedule(false);
     }
@@ -382,9 +382,9 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
       });
       setIsFeedbackModalVisible(false);
       fetchVisits();
-      Alert.alert('Outcome Saved', 'Site visit completed, follow-up scheduled and synced to lead history.');
+      Swal.alert('Outcome Saved', 'Site visit completed, follow-up scheduled and synced to lead history.');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to record feedback.');
+      Swal.alert('Error', err?.message || 'Failed to record feedback.');
     } finally {
       setIsSubmittingFeedback(false);
     }
@@ -393,7 +393,7 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
   // ── Delete Handler ──
 
   const handleDeleteVisit = (visit: ISiteVisitItem) => {
-    Alert.alert(
+    Swal.alert(
       'Cancel Visit',
       `Are you sure you want to cancel the site visit for ${visit.leadName}?`,
       [
@@ -406,7 +406,7 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
               await visitService.deleteVisit(visit.uid);
               fetchVisits();
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete visit.');
+              Swal.alert('Error', err?.message || 'Failed to delete visit.');
             }
           },
         },
@@ -471,7 +471,7 @@ export const VisitsScreen: React.FC<VisitsScreenProps> = ({ onBack }) => {
                 style={styles.bellButton}
                 activeOpacity={0.8}
                 onPress={() =>
-                  Alert.alert(
+                  Swal.alert(
                     'Visits Summary',
                     `Today: ${tabCounts.today}\nUpcoming: ${tabCounts.upcoming}\nCompleted: ${tabCounts.completed}\nTotal: ${tabCounts.all}`
                   )

@@ -33,6 +33,17 @@ export const ORGANIZATION_TEAM_ROLES_MENU: IOrganizationMenuItem = {
   sortOrder: 8.2,
 };
 
+export const ORGANIZATION_HOW_TO_USE_MENU: IOrganizationMenuItem = {
+  code: 'HOW_TO_USE',
+  name: 'How to Use',
+  subtitle: 'Step-by-step workflow & screen guide for your access',
+  icon: 'guide',
+  route: '/how-to-use',
+  isMore: 1,
+  isOrganization: 1,
+  sortOrder: 99,
+};
+
 export const ORGANIZATION_PRIMARY_MENUS: IOrganizationMenuItem[] = [
   {
     code: 'HOME',
@@ -158,6 +169,7 @@ export const ORGANIZATION_MENU_METADATA: Record<string, { icon: string; subtitle
   REPORTS_ANALYTICS: { icon: 'reports', subtitle: 'Agency performance and conversion insights' },
   NOTIFICATIONS: { icon: 'bell', subtitle: 'Manage client alerts and reminders' },
   SETTINGS: { icon: 'settings', subtitle: 'Agency profile, RERA and commission rules' },
+  HOW_TO_USE: { icon: 'guide', subtitle: 'Step-by-step workflow & screen guide for your access' },
 };
 
 /**
@@ -184,6 +196,7 @@ export function getPartitionedOrganizationMenus(
         defaultMore.push(ORGANIZATION_TEAM_USERS_MENU, ORGANIZATION_TEAM_ROLES_MENU);
       }
     }
+    defaultMore.push(ORGANIZATION_HOW_TO_USE_MENU);
     return {
       primaryMenus: ORGANIZATION_PRIMARY_MENUS,
       moreMenus: defaultMore,
@@ -232,8 +245,15 @@ export function getPartitionedOrganizationMenus(
       }));
   }
 
-  // Inject or filter USERS & ROLES based on allowed user limit > 1
-  if (isMultiUserAllowed) {
+  // Inject or filter USERS & ROLES based on allowed user limit > 1 and admin/team access
+  const canManageTeamUsers =
+    isMultiUserAllowed &&
+    (user?.roleName === 'Admin' ||
+      orgPerms.some(
+        p => p.code === 'TEAM_MANAGEMENT' || p.code === 'USERS' || p.code === 'ROLES'
+      ));
+
+  if (canManageTeamUsers) {
     if (!moreMenus.some(m => m.code === 'USERS')) {
       const teamIdx = moreMenus.findIndex(m => m.code === 'TEAM_MANAGEMENT');
       if (teamIdx !== -1) {
@@ -244,6 +264,11 @@ export function getPartitionedOrganizationMenus(
     }
   } else {
     moreMenus = moreMenus.filter(m => m.code !== 'USERS' && m.code !== 'ROLES');
+  }
+
+  // Always include "How to Use" guide menu for every tenant user
+  if (!moreMenus.some(m => m.code === 'HOW_TO_USE')) {
+    moreMenus.push(ORGANIZATION_HOW_TO_USE_MENU);
   }
 
   return {

@@ -5,7 +5,22 @@ import { storageService } from '../storage/storage.service';
 export interface RequestOptions extends RequestInit {
   requiresAuth?: boolean;
   params?: Record<string, any>;
+  /** Number of retries on transient 5xx / timeout / network errors (default: 2 for GET, 0 for mutations) */
+  retries?: number;
+  /** Cache TTL in milliseconds for GET requests (0 disables caching) */
+  cacheTtlMs?: number;
 }
+
+const DEFAULT_CACHE_ENDPOINTS = [
+  ENDPOINTS.AUTH.ME,
+  ENDPOINTS.AUTH.PERMISSIONS,
+  ENDPOINTS.LEADS.BASE,
+  ENDPOINTS.LEADS.LIST,
+  ENDPOINTS.PROPERTIES.BASE,
+  ENDPOINTS.PROPERTIES.LIST,
+];
+const DEFAULT_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const CACHE_PREFIX = '@api_cache:';
 
 class ApiClient {
   private baseURL: string = ENV.API_BASE_URL;
@@ -33,8 +48,54 @@ class ApiClient {
     return storageService.getItem('@auth_refresh_token');
   }
 
+  private getDefaultCacheTtl(endpoint: string, method: string): number {
+    if (method !== 'GET') return 0;
+    const matches = DEFAULT_CACHE_ENDPOINTS.some(prefix => endpoint.startsWith(prefix));
+    return matches ? DEFAULT_CACHE_TTL_MS : 0;
+  }
+
+  private async getCachedResponse<T>(cacheKey: string): Promise<{ data: IApiResponse<T>; timestamp: number } | null> {
+    try {
+      const raw = await storageService.getItem(cacheKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async setCachedResponse<T>(cacheKey: string, data: IApiResponse<T>): Promise<void> {
+    try {
+      await storageService.setItem(cacheKey, JSON.stringify({ data, timestamp: Date.now() }));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private isTransientError(err: any): boolean {
+    if (!err) return false;
+    if (typeof err.statusCode === 'number') {
+      return err.statusCode >= 500 && err.statusCode < 600;
+    }
+    return true; // Network error or AbortError (timeout)
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<IApiResponse<T>> {
-    const { requiresAuth = true, headers = {}, params, ...rest } = options;
+    const {
+      requiresAuth = true,
+      headers = {},
+      params,
+      retries,
+      cacheTtlMs,
+      ...rest
+    } = options;
+
+    const method = (rest.method || 'GET').toUpperCase();
+    const maxRetries = retries ?? (method === 'GET' ? 2 : 0);
+    const effectiveCacheTtl = cacheTtlMs ?? this.getDefaultCacheTtl(endpoint, method);
 
     const requestHeaders: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -63,51 +124,96 @@ class ApiClient {
       }
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), ENV.TIMEOUT);
+    const cacheKey = `${CACHE_PREFIX}${url}`;
 
-    try {
-      const response = await fetch(url, {
-        ...rest,
-        headers: requestHeaders,
-        signal: controller.signal,
-      });
+    // Return fresh cached response immediately for GET requests
+    if (method === 'GET' && effectiveCacheTtl > 0) {
+      const cached = await this.getCachedResponse<T>(cacheKey);
+      if (cached && Date.now() - cached.timestamp < effectiveCacheTtl) {
+        return cached.data;
+      }
+    }
 
-      clearTimeout(timeoutId);
+    let lastError: IApiError | null = null;
 
-      const json = await response.json().catch(() => null);
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (attempt > 0) {
+        const backoffMs = 1000 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 250);
+        await this.delay(backoffMs);
+      }
 
-      if (!response.ok) {
-        // Handle token expiration / 401 retry
-        if (response.status === 401 && requiresAuth) {
-          const refreshed = await this.tryRefreshToken();
-          if (refreshed) {
-            return this.request<T>(endpoint, { ...options, requiresAuth: true });
-          } else {
-            this.notifyUnauthorized();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), ENV.TIMEOUT);
+
+      try {
+        const response = await fetch(url, {
+          ...rest,
+          method,
+          headers: requestHeaders,
+          signal: controller.signal,
+        });
+
+        clearTimeout(timeoutId);
+
+        const json = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          // Handle token expiration / 401 retry
+          if (response.status === 401 && requiresAuth) {
+            const refreshed = await this.tryRefreshToken();
+            if (refreshed) {
+              return this.request<T>(endpoint, { ...options, requiresAuth: true });
+            } else {
+              this.notifyUnauthorized();
+            }
           }
+
+          const error: IApiError = {
+            success: false,
+            message: json?.message || `Request failed with status ${response.status}`,
+            statusCode: response.status,
+            errors: json?.errors,
+          };
+
+          if (this.isTransientError(error) && attempt < maxRetries) {
+            lastError = error;
+            continue;
+          }
+          throw error;
         }
 
-        const error: IApiError = {
-          success: false,
-          message: json?.message || `Request failed with status ${response.status}`,
-          statusCode: response.status,
-          errors: json?.errors,
-        };
-        throw error;
-      }
+        const result = json as IApiResponse<T>;
+        if (method === 'GET' && effectiveCacheTtl > 0) {
+          await this.setCachedResponse(cacheKey, result);
+        }
+        return result;
+      } catch (err: any) {
+        clearTimeout(timeoutId);
+        const apiError: IApiError = err.statusCode
+          ? err
+          : {
+              success: false,
+              message: err.name === 'AbortError' ? 'Request timed out' : err.message || 'Network error',
+            };
 
-      return json as IApiResponse<T>;
-    } catch (err: any) {
-      clearTimeout(timeoutId);
-      if (err.statusCode) {
-        throw err;
+        if (this.isTransientError(apiError) && attempt < maxRetries) {
+          lastError = apiError;
+          continue;
+        }
+        lastError = apiError;
+        break;
       }
-      throw {
-        success: false,
-        message: err.name === 'AbortError' ? 'Request timed out' : err.message || 'Network error',
-      } as IApiError;
     }
+
+    // Offline / poor-network fallback: return stale cached data if available for GET
+    if (method === 'GET' && effectiveCacheTtl > 0) {
+      const stale = await this.getCachedResponse<T>(cacheKey);
+      if (stale) {
+        return stale.data;
+      }
+    }
+
+    throw lastError!;
   }
 
   private refreshPromise: Promise<boolean> | null = null;

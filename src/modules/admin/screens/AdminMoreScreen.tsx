@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { colors, spacing, typography } from '../../../theme';
 import { IUserSafe } from '../../auth/interfaces/auth.interface';
@@ -89,7 +90,7 @@ export const AdminMoreScreen: React.FC<AdminMoreScreenProps> = ({
             style={styles.logoutCard}
             activeOpacity={0.8}
             onPress={() => {
-              Alert.alert('Sign Out', 'Are you sure you want to log out of Platform Administration?', [
+              Swal.alert('Sign Out', 'Are you sure you want to log out of Platform Administration?', [
                 { text: 'Cancel', style: 'cancel' },
                 { text: 'Log Out', style: 'destructive', onPress: onLogout },
               ]);

@@ -11,11 +11,11 @@ import {
   ActivityIndicator,
   RefreshControl,
   Linking,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -316,7 +316,7 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
 
   const handleCall = (phone?: string) => {
     if (!phone) {
-      Alert.alert('No Phone', 'No contact phone available for this lead.');
+      Swal.alert('No Phone', 'No contact phone available for this lead.');
       return;
     }
     const clean = phone.replace(/[^0-9+]/g, '');
@@ -325,7 +325,7 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
 
   const handleWhatsApp = (phone?: string, clientName?: string) => {
     if (!phone) {
-      Alert.alert('No Phone', 'No contact phone available for this lead.');
+      Swal.alert('No Phone', 'No contact phone available for this lead.');
       return;
     }
     const clean = phone.replace(/[^0-9]/g, '');
@@ -362,15 +362,15 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
   const handleSubmitCreate = async () => {
     setHasAttemptedCreate(true);
     if (!createForm.leadUid) {
-      Alert.alert('Select Client', 'Please choose a client/lead for this follow-up.');
+      Swal.alert('Select Client', 'Please choose a client/lead for this follow-up.');
       return;
     }
     if (!createForm.title.trim()) {
-      Alert.alert('Task Title', 'Please enter a task title or action description.');
+      Swal.alert('Task Title', 'Please enter a task title or action description.');
       return;
     }
     if (!createForm.dueDate) {
-      Alert.alert('Due Date', 'Please provide a due date.');
+      Swal.alert('Due Date', 'Please provide a due date.');
       return;
     }
 
@@ -403,9 +403,9 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
       } else {
         fetchFollowUps();
       }
-      Alert.alert('Follow-up Scheduled', 'Follow-up task scheduled and synced to client profile.');
+      Swal.alert('Follow-up Scheduled', 'Follow-up task scheduled and synced to client profile.');
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Could not create follow-up.');
+      Swal.alert('Error', err?.response?.data?.message || err?.message || 'Could not create follow-up.');
     } finally {
       setIsSubmittingCreate(false);
     }
@@ -429,9 +429,9 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
       });
       setIsCompleteModalVisible(false);
       fetchFollowUps();
-      Alert.alert('Task Completed! 🎉', 'Marked completed and logged to client interaction history.');
+      Swal.alert('Task Completed! 🎉', 'Marked completed and logged to client interaction history.');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to complete task.');
+      Swal.alert('Error', err?.message || 'Failed to complete task.');
     } finally {
       setIsSubmittingComplete(false);
     }
@@ -459,9 +459,9 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
       });
       setIsRescheduleModalVisible(false);
       fetchFollowUps();
-      Alert.alert('Rescheduled', 'Follow-up task has been rescheduled.');
+      Swal.alert('Rescheduled', 'Follow-up task has been rescheduled.');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to reschedule task.');
+      Swal.alert('Error', err?.message || 'Failed to reschedule task.');
     } finally {
       setIsSubmittingReschedule(false);
     }
@@ -470,7 +470,7 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
   // ── Delete Handler ──
 
   const handleDelete = (item: IFollowUpItem) => {
-    Alert.alert(
+    Swal.alert(
       'Delete Follow-up',
       `Delete task "${item.title}" for ${item.leadName}?`,
       [
@@ -483,7 +483,7 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
               await followUpService.deleteFollowUp(item.uid);
               fetchFollowUps();
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete follow-up.');
+              Swal.alert('Error', err?.message || 'Failed to delete follow-up.');
             }
           },
         },
@@ -540,7 +540,7 @@ export const FollowUpsScreen: React.FC<FollowUpsScreenProps> = ({ onBack, initia
                 style={styles.bellButton}
                 activeOpacity={0.8}
                 onPress={() =>
-                  Alert.alert(
+                  Swal.alert(
                     'Follow-ups Summary',
                     `Today: ${tabCounts.today}\nOverdue: ${tabCounts.overdue}\nUpcoming: ${tabCounts.upcoming}\nCompleted: ${tabCounts.completed}\nTotal: ${tabCounts.all}`
                   )

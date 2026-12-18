@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { LoadingState } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
@@ -71,7 +71,7 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
       setRoles(data || []);
     } catch (err: any) {
       console.error('Failed to load roles:', err);
-      Alert.alert('Error', 'Unable to load platform roles');
+      Swal.alert('Error', 'Unable to load platform roles');
     } finally {
       setLoading(false);
     }
@@ -136,19 +136,19 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
 
   const handleDeleteRole = (role: IRoleItem) => {
     if (role.isSystem === 1) {
-      Alert.alert('Protected Role', 'System roles cannot be deleted.');
+      Swal.alert('Protected Role', 'System roles cannot be deleted.');
       return;
     }
 
     if (role.usersCount > 0) {
-      Alert.alert(
+      Swal.alert(
         'Cannot Delete Role',
         `This role is currently assigned to ${role.usersCount} active user(s). Please reassign those users before deleting this role.`
       );
       return;
     }
 
-    Alert.alert(
+    Swal.alert(
       'Delete Role',
       `Are you sure you want to delete "${role.name}"? Users assigned to this role will lose their custom privileges.`,
       [
@@ -159,14 +159,14 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
           onPress: async () => {
             try {
               await roleService.deleteRole(role.uid);
-              Alert.alert('Deleted', 'Role removed successfully');
+              Swal.alert('Deleted', 'Role removed successfully');
               if (viewingRole?.uid === role.uid) {
                 setViewingRole(null);
               }
               loadRoles();
             } catch (err: any) {
               const msg = err.response?.data?.message || err.message || 'Failed to delete role';
-              Alert.alert('Error', msg);
+              Swal.alert('Error', msg);
             }
           },
         },
@@ -175,7 +175,7 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
   };
 
   const handleRestoreRole = (role: IRoleItem) => {
-    Alert.alert(
+    Swal.alert(
       'Restore Role',
       `Restore role "${role.name}" to active status?`,
       [
@@ -185,14 +185,14 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
           onPress: async () => {
             try {
               await roleService.restoreRole(role.uid);
-              Alert.alert('Restored', 'Role reactivated successfully');
+              Swal.alert('Restored', 'Role reactivated successfully');
               if (viewingRole?.uid === role.uid) {
                 setViewingRole({ ...viewingRole, isDeleted: 0, isActive: 1 });
               }
               loadRoles();
             } catch (err: any) {
               const msg = err.response?.data?.message || err.message || 'Failed to restore role';
-              Alert.alert('Error', msg);
+              Swal.alert('Error', msg);
             }
           },
         },
@@ -269,8 +269,6 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
             </View>
           </View>
         </TouchableOpacity>
-
-        {!isLast && <View style={styles.tableDivider} />}
       </View>
     );
   };
@@ -316,6 +314,66 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
 
   return (
     <View style={styles.container}>
+      <View style={styles.header}>
+        {onBack && (
+          <TouchableOpacity onPress={onBack} style={styles.backBtn} activeOpacity={0.7}>
+            <Icon name="chevron-left" size={20} color="#0F172A" />
+          </TouchableOpacity>
+        )}
+        <View style={styles.titleWrap}>
+          <Text style={styles.headerTitle}>Platform Roles</Text>
+          <Text style={styles.headerSub}>
+            {counts.all} roles • {counts.active} active
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.addBtn} activeOpacity={0.8} onPress={openCreateModal}>
+          <Text style={styles.addBtnText}>+ Create</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.commandStrip}>
+        <View style={styles.searchBox}>
+          <Icon name="search" size={16} color="#94A3B8" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search role name or key..."
+            placeholderTextColor="#94A3B8"
+            value={search}
+            onChangeText={setSearch}
+            returnKeyType="search"
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Icon name="x" size={14} color="#94A3B8" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.filterRow}>
+          {(
+            [
+              { key: 'all', label: `All (${counts.all})` },
+              { key: 'active', label: `Active (${counts.active})` },
+              { key: 'inactive', label: `Inactive (${counts.inactive})` },
+            ] as const
+          ).map(tab => {
+            const active = statusFilter === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+                onPress={() => setStatusFilter(tab.key)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       <FlatList
         data={filteredRoles}
         keyExtractor={item => item.uid}
@@ -326,121 +384,8 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={colors.primary}
+            tintColor="#0D9488"
           />
-        }
-        ListHeaderComponent={
-          <View style={styles.headerSection}>
-            {/* Top Screen Title & Back & Notification Bell matching AdminPlansScreen */}
-            <View style={styles.topHeaderRow}>
-              <View style={styles.titleWithBackRow}>
-                {onBack && (
-                  <TouchableOpacity
-                    onPress={onBack}
-                    style={styles.backIconButton}
-                    activeOpacity={0.7}
-                  >
-                    <Icon name="chevron-left" size={20} color="#0F172A" />
-                  </TouchableOpacity>
-                )}
-                <Text style={styles.screenTitle}>Roles</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.bellButton}
-                activeOpacity={0.8}
-                onPress={() =>
-                  Alert.alert('Notifications', 'All systems operational. No pending alerts.')
-                }
-              >
-                <Icon name="bell" size={20} color="#0F172A" />
-                <View style={styles.bellBadgeDot} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Search Bar Row matching AdminPlansScreen */}
-            <View style={styles.searchRow}>
-              <View style={styles.searchBoxContainer}>
-                <Icon name="search" size={18} color="#94A3B8" />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Search role name or key"
-                  placeholderTextColor="#94A3B8"
-                  value={search}
-                  onChangeText={setSearch}
-                  returnKeyType="search"
-                />
-                {search.length > 0 && (
-                  <TouchableOpacity
-                    onPress={() => setSearch('')}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Text style={styles.clearSearchText}>✕</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-
-            {/* Filter Pills matching AdminPlansScreen */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterPillsScroll}
-            >
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  statusFilter === 'all' && styles.filterChipActive,
-                ]}
-                onPress={() => setStatusFilter('all')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    statusFilter === 'all' && styles.filterChipTextActive,
-                  ]}
-                >
-                  All ({counts.all})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  statusFilter === 'active' && styles.filterChipActive,
-                ]}
-                onPress={() => setStatusFilter('active')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    statusFilter === 'active' && styles.filterChipTextActive,
-                  ]}
-                >
-                  Active ({counts.active})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  statusFilter === 'inactive' && styles.filterChipActive,
-                ]}
-                onPress={() => setStatusFilter('inactive')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    statusFilter === 'inactive' && styles.filterChipTextActive,
-                  ]}
-                >
-                  Inactive ({counts.inactive})
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
         }
         ListEmptyComponent={
           loading ? (
@@ -464,16 +409,6 @@ export const AdminRolesScreen: React.FC<AdminRolesScreenProps> = ({ onBack }) =>
           )
         }
       />
-
-      {/* Floating Action Button (FAB) labeled as "Create" matching AdminPlansScreen */}
-      <TouchableOpacity
-        style={styles.floatingActionButton}
-        activeOpacity={0.85}
-        onPress={openCreateModal}
-      >
-        <Icon name="plus" size={16} color="#FFFFFF" />
-        <Text style={styles.fabButtonText}>Create</Text>
-      </TouchableOpacity>
 
       {/* Create / Edit Role Modal */}
       <RoleFormModal
@@ -504,153 +439,79 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  listContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 90,
-  },
-  headerSection: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
     paddingBottom: 12,
-  },
-  topHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  titleWithBackRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backIconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  backBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
     justifyContent: 'center',
+    alignItems: 'center',
     marginRight: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
   },
-  screenTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.5,
-  },
-  bellButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  titleWrap: { flex: 1 },
+  headerTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  headerSub: { fontSize: 12, color: '#64748B', marginTop: 1 },
+  addBtn: { backgroundColor: '#0D9488', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  addBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  commandStrip: {
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
+    paddingHorizontal: spacing.md,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    gap: 8,
   },
-  bellBadgeDot: {
-    position: 'absolute',
-    top: 11,
-    right: 12,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#EF4444',
-  },
-  searchRow: {
+  searchBox: {
+    height: 38,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    gap: 8,
   },
-  searchBoxContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  searchInput: { flex: 1, fontSize: 13, color: '#0F172A', paddingVertical: 0 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterPill: {
+    height: 28,
     paddingHorizontal: 14,
-    height: 48,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 10,
-    fontSize: 14,
-    color: '#0F172A',
-    paddingVertical: 0,
-  },
-  clearSearchText: {
-    color: '#94A3B8',
-    fontSize: 14,
-    fontWeight: '700',
-    paddingHorizontal: 6,
-  },
-  filterPillsScroll: {
-    flexDirection: 'row',
-    paddingBottom: 4,
-  },
-  filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginRight: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  filterChipActive: {
-    backgroundColor: '#132B45',
-    borderColor: '#132B45',
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+  filterPillActive: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
+  filterPillText: { fontSize: 12, fontWeight: '600', color: '#64748B' },
+  filterPillTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  listContainer: {
+    padding: spacing.md,
+    paddingBottom: 32,
   },
 
-  /* Unified Table Design matching AdminPlansScreen */
+  /* Card Styling matching TeamScreen */
   tableRowContainer: {
     backgroundColor: '#FFFFFF',
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: '#EAECF0',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    marginBottom: 12,
+    elevation: 1,
   },
-  tableRowFirst: {
-    borderTopWidth: 1,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-  },
-  tableRowLast: {
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
+  tableRowFirst: {},
+  tableRowLast: {},
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',

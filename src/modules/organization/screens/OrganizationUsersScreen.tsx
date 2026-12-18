@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
   Modal,
   ActivityIndicator,
   RefreshControl,
@@ -15,6 +14,7 @@ import {
   Platform,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -104,7 +104,7 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
       setUsers(res.data || []);
     } catch (err: any) {
       console.error('Error fetching agency users:', err);
-      Alert.alert('Error', err?.message || 'Unable to load team users.');
+      Swal.alert('Error', err?.message || 'Unable to load team users.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -218,7 +218,7 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
   // Handle open create modal
   const handleOpenCreateModal = () => {
     if (isQuotaFull) {
-      Alert.alert(
+      Swal.alert(
         'Seat Limit Reached',
         `Your agency has utilized all ${maxSeats} user seats (${activeUsersCount}/${maxSeats}). Please contact platform admin to upgrade your subscription plan.`,
         [{ text: 'OK' }]
@@ -244,19 +244,19 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
   // Submit Create
   const handleCreateSubmit = async () => {
     if (!createForm.firstName.trim()) {
-      Alert.alert('Validation Error', 'First name is required.');
+      Swal.alert('Validation Error', 'First name is required.');
       return;
     }
     if (!createForm.email.trim()) {
-      Alert.alert('Validation Error', 'Email address is required.');
+      Swal.alert('Validation Error', 'Email address is required.');
       return;
     }
     if (!createForm.password || createForm.password.length < 6) {
-      Alert.alert('Validation Error', 'Password must be at least 6 characters.');
+      Swal.alert('Validation Error', 'Password must be at least 6 characters.');
       return;
     }
     if (!createForm.roleUid) {
-      Alert.alert('Validation Error', 'Please select a role.');
+      Swal.alert('Validation Error', 'Please select a role.');
       return;
     }
 
@@ -271,12 +271,12 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
         roleUid: createForm.roleUid,
       });
 
-      Alert.alert('Success', 'Team member added successfully!');
+      Swal.alert('Success', 'Team member added successfully!');
       setIsCreateModalVisible(false);
       fetchUsers();
     } catch (err: any) {
       console.error('Error creating user:', err);
-      Alert.alert('Failed to Add User', err?.response?.data?.message || err?.message || 'Could not add team member.');
+      Swal.alert('Failed to Add User', err?.response?.data?.message || err?.message || 'Could not add team member.');
     } finally {
       setIsSubmitting(false);
     }
@@ -286,7 +286,7 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
   const handleEditSubmit = async () => {
     if (!selectedUser) return;
     if (!editForm.firstName.trim()) {
-      Alert.alert('Validation Error', 'First name is required.');
+      Swal.alert('Validation Error', 'First name is required.');
       return;
     }
 
@@ -300,13 +300,13 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
         isActive: editForm.isActive,
       });
 
-      Alert.alert('Success', 'User profile updated successfully.');
+      Swal.alert('Success', 'User profile updated successfully.');
       setIsEditModalVisible(false);
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
       console.error('Error updating user:', err);
-      Alert.alert('Update Failed', err?.response?.data?.message || err?.message || 'Unable to update user profile.');
+      Swal.alert('Update Failed', err?.response?.data?.message || err?.message || 'Unable to update user profile.');
     } finally {
       setIsSubmitting(false);
     }
@@ -315,12 +315,12 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
   // Delete User
   const handleDeleteUser = (targetUser: IAdminUserItem) => {
     if (targetUser.uid === user?.uid) {
-      Alert.alert('Action Denied', 'You cannot remove your own active account.');
+      Swal.alert('Action Denied', 'You cannot remove your own active account.');
       return;
     }
 
     const displayName = `${targetUser.firstName} ${targetUser.lastName || ''}`.trim();
-    Alert.alert(
+    Swal.alert(
       'Remove Member',
       `Are you sure you want to remove "${displayName}" from your agency?`,
       [
@@ -331,12 +331,12 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
           onPress: async () => {
             try {
               await adminUsersService.deleteUser(targetUser.uid);
-              Alert.alert('Removed', `${displayName} has been removed from your team.`);
+              Swal.alert('Removed', `${displayName} has been removed from your team.`);
               setIsViewModalVisible(false);
               fetchUsers();
             } catch (err: any) {
               console.error('Error deleting user:', err);
-              Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to remove user.');
+              Swal.alert('Error', err?.response?.data?.message || err?.message || 'Failed to remove user.');
             }
           },
         },
@@ -346,6 +346,70 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
 
   return (
     <View style={styles.container}>
+      <View style={styles.header}>
+        {onBack && (
+          <TouchableOpacity onPress={onBack} style={styles.backBtn} activeOpacity={0.7}>
+            <Icon name="chevron-left" size={20} color="#0F172A" />
+          </TouchableOpacity>
+        )}
+        <View style={styles.titleWrap}>
+          <Text style={styles.headerTitle}>Users</Text>
+          <Text style={styles.headerSub}>
+            {counts.all} members • {activeUsersCount}/{maxSeats} seats
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.addBtn, isQuotaFull && styles.addBtnDisabled]}
+          activeOpacity={0.8}
+          onPress={handleOpenCreateModal}
+        >
+          <Text style={styles.addBtnText}>+ New Member</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.commandStrip}>
+        <View style={styles.searchBox}>
+          <Icon name="search" size={16} color="#94A3B8" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search name, email or role..."
+            placeholderTextColor="#94A3B8"
+            value={search}
+            onChangeText={setSearch}
+            returnKeyType="search"
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Icon name="x" size={14} color="#94A3B8" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.filterRow}>
+          {(
+            [
+              { key: 'all', label: `All (${counts.all})` },
+              { key: 'active', label: `Active (${counts.active})` },
+              { key: 'inactive', label: `Inactive (${counts.inactive})` },
+            ] as const
+          ).map(tab => {
+            const active = statusFilter === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+                onPress={() => setStatusFilter(tab.key)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       <FlatList
         data={filteredUsers}
         keyExtractor={item => item.uid}
@@ -355,138 +419,8 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={() => fetchUsers(true)}
-            tintColor={colors.primary}
+            tintColor="#0D9488"
           />
-        }
-        ListHeaderComponent={
-          <View style={styles.headerSection}>
-            {/* Top Screen Title, Optional Back Button & Notification Bell */}
-            <View style={styles.topHeaderRow}>
-              <View style={styles.titleWithBackRow}>
-                {onBack && (
-                  <TouchableOpacity
-                    onPress={onBack}
-                    style={styles.backIconButton}
-                    activeOpacity={0.7}
-                  >
-                    <Icon name="chevron-left" size={20} color="#0F172A" />
-                  </TouchableOpacity>
-                )}
-                <Text style={styles.screenTitle}>Users</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.bellButton}
-                activeOpacity={0.8}
-                onPress={() =>
-                  Alert.alert(
-                    'Agency Notifications',
-                    `Workspace: ${user?.tenantName || 'Agency'}\n${activeUsersCount} of ${maxSeats} seats occupied.`
-                  )
-                }
-              >
-                <Icon name="bell" size={20} color="#0F172A" />
-                <View style={styles.bellBadgeDot} />
-              </TouchableOpacity>
-            </View>
-
-
-            {/* Search Bar & Filter Row */}
-            <View style={styles.searchRow}>
-              <View style={styles.searchBoxContainer}>
-                <Icon name="search" size={18} color="#94A3B8" />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Search name, email or role"
-                  placeholderTextColor="#94A3B8"
-                  value={search}
-                  onChangeText={setSearch}
-                  returnKeyType="search"
-                />
-                {search.length > 0 && (
-                  <TouchableOpacity
-                    onPress={() => setSearch('')}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Text style={styles.clearSearchText}>✕</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              <TouchableOpacity
-                style={styles.filterIconButton}
-                activeOpacity={0.8}
-                onPress={() =>
-                  Alert.alert(
-                    'Workspace Quota',
-                    `Agency: ${user?.tenantName || 'Agency'}\nActive Members: ${activeUsersCount}\nMax Seat Limit: ${maxSeats}\nRemaining Seats: ${Math.max(0, maxSeats - activeUsersCount)}`
-                  )
-                }
-              >
-                <Icon name="filter" size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Filter Pills */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterPillsScroll}
-            >
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  statusFilter === 'all' && styles.filterChipActive,
-                ]}
-                onPress={() => setStatusFilter('all')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    statusFilter === 'all' && styles.filterChipTextActive,
-                  ]}
-                >
-                  All ({counts.all})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  statusFilter === 'active' && styles.filterChipActive,
-                ]}
-                onPress={() => setStatusFilter('active')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    statusFilter === 'active' && styles.filterChipTextActive,
-                  ]}
-                >
-                  Active ({counts.active})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterChip,
-                  statusFilter === 'inactive' && styles.filterChipActive,
-                ]}
-                onPress={() => setStatusFilter('inactive')}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    statusFilter === 'inactive' && styles.filterChipTextActive,
-                  ]}
-                >
-                  Inactive ({counts.inactive})
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
         }
         renderItem={({ item, index }) => {
           const isFirst = index === 0;
@@ -558,8 +492,6 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
                   </View>
                 </View>
               </TouchableOpacity>
-
-              {!isLast && <View style={styles.tableDivider} />}
             </View>
           );
         }}
@@ -581,16 +513,6 @@ export const OrganizationUsersScreen: React.FC<OrganizationUsersScreenProps> = (
           )
         }
       />
-
-      {/* Floating Action Button (+ New Member) */}
-      <TouchableOpacity
-        style={[styles.floatingActionButton, isQuotaFull && styles.fabDisabled]}
-        activeOpacity={0.85}
-        onPress={handleOpenCreateModal}
-      >
-        <Icon name="plus" size={18} color="#FFFFFF" />
-        <Text style={styles.fabText}>New Member</Text>
-      </TouchableOpacity>
 
       {/* ========================================================================= */}
       {/* MODAL 1: USER DETAILS (READ) MODAL */}
@@ -995,169 +917,80 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  listContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 90,
-  },
-  headerSection: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
     paddingBottom: 12,
-  },
-  topHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  titleWithBackRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  backIconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  backBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  screenTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.5,
-  },
-  bellButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
+    marginRight: 10,
   },
-  bellBadgeDot: {
-    position: 'absolute',
-    top: 11,
-    right: 12,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#EF4444',
+  titleWrap: { flex: 1 },
+  headerTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  headerSub: { fontSize: 12, color: '#64748B', marginTop: 1 },
+  addBtn: { backgroundColor: '#0D9488', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  addBtnDisabled: { backgroundColor: '#94A3B8' },
+  addBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  commandStrip: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: spacing.md,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    gap: 8,
   },
-
-  /* Search & Filter Row */
-  searchRow: {
+  searchBox: {
+    height: 38,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    gap: 8,
   },
-  searchBoxContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  searchInput: { flex: 1, fontSize: 13, color: '#0F172A', paddingVertical: 0 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterPill: {
+    height: 28,
     paddingHorizontal: 14,
-    height: 48,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 10,
-    fontSize: 14,
-    color: '#0F172A',
-    paddingVertical: 0,
-  },
-  clearSearchText: {
-    color: '#94A3B8',
-    fontSize: 14,
-    fontWeight: '700',
-    paddingHorizontal: 6,
-  },
-  filterIconButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#132B45',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 10,
-    shadowColor: '#132B45',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  filterPillsScroll: {
-    flexDirection: 'row',
-    paddingBottom: 4,
-  },
-  filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginRight: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  filterChipActive: {
-    backgroundColor: '#132B45',
-    borderColor: '#132B45',
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+  filterPillActive: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
+  filterPillText: { fontSize: 12, fontWeight: '600', color: '#64748B' },
+  filterPillTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  listContainer: {
+    padding: spacing.md,
+    paddingBottom: 32,
   },
 
-  /* Unified Table Row Styling */
+  /* Card Styling matching TeamScreen */
   tableRowContainer: {
     backgroundColor: '#FFFFFF',
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: '#EAECF0',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    marginBottom: 12,
+    elevation: 1,
   },
-  tableRowFirst: {
-    borderTopWidth: 1,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-  },
-  tableRowLast: {
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
+  tableRowFirst: {},
+  tableRowLast: {},
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',

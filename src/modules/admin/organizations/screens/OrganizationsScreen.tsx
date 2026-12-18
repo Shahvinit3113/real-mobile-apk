@@ -6,7 +6,6 @@ import {
   FlatList,
   TouchableOpacity,
   Modal,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   ScrollView,
@@ -16,6 +15,7 @@ import {
   Keyboard,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../../components/common/SwalModal';
 import { Icon } from '../../../../components/common/Icon';
 import { Button, Input, KeyboardAwareScrollView, LoadingState, DatePickerField } from '../../../../components/common';
 import { colors, spacing, typography } from '../../../../theme';
@@ -261,7 +261,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
       });
       setOrganizations(response.data || []);
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to load organizations.');
+      Swal.alert('Error', err.message || 'Failed to load organizations.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -278,7 +278,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
       .then(fetched => {
         if (fetched && fetched.length > 0) setPlans(fetched);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Handle hardware back press / swipe gesture
@@ -533,14 +533,14 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
   // Final Step 3 submission with Plan Subscription & Price Lock
   const handleCreateSubmit = async () => {
     if (!createForm.name.trim()) {
-      Alert.alert('Missing Name', 'Organization name is required.');
+      Swal.alert('Missing Name', 'Organization name is required.');
       setCreateStep(1);
       return;
     }
 
     const maxUsers = createForm.subscription?.maxUsers || 5;
     if (maxUsers < 1) {
-      Alert.alert('Invalid Seats', 'Seat limit must be at least 1 user.');
+      Swal.alert('Invalid Seats', 'Seat limit must be at least 1 user.');
       return;
     }
 
@@ -548,11 +548,11 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
 
     const sanitizedCode = createForm.code?.trim()
       ? createForm.code
-          .trim()
-          .replace(/\s*-\s*/g, '-')
-          .replace(/\s*_\s*/g, '_')
-          .replace(/\s+/g, '_')
-          .toUpperCase()
+        .trim()
+        .replace(/\s*-\s*/g, '-')
+        .replace(/\s*_\s*/g, '_')
+        .replace(/\s+/g, '_')
+        .toUpperCase()
       : undefined;
 
     try {
@@ -569,14 +569,14 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
         subscription: createForm.subscription,
       });
 
-      Alert.alert(
+      Swal.alert(
         'Success',
         `"${createForm.name.trim()}" created successfully with locked ${createForm.subscription?.planName || 'Starter Plan'} at ₹${Number(createForm.subscription?.lockedPrice ?? 1500).toLocaleString('en-IN')}/${createForm.subscription?.billingCycle === 'annual' ? 'yr' : 'mo'}!`
       );
       closeCreateModal();
       fetchOrganizations();
     } catch (err: any) {
-      Alert.alert('Creation Failed', err.message || 'Could not create organization.');
+      Swal.alert('Creation Failed', err.message || 'Could not create organization.');
     } finally {
       setIsSubmitting(false);
     }
@@ -668,7 +668,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
         subscription: editForm.subscription,
       });
 
-      Alert.alert('Success', 'Organization and subscription settings updated successfully!');
+      Swal.alert('Success', 'Organization and subscription settings updated successfully!');
       closeEditModal();
 
       if (viewingOrg && viewingOrg.uid === selectedOrg.uid && updated) {
@@ -691,7 +691,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
 
       fetchOrganizations();
     } catch (err: any) {
-      Alert.alert('Update Failed', err.message || 'Could not update organization.');
+      Swal.alert('Update Failed', err.message || 'Could not update organization.');
     } finally {
       setIsSubmitting(false);
     }
@@ -699,7 +699,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
 
   // Handle Delete Confirmation
   const handleDeletePress = (org: IOrganizationItem) => {
-    Alert.alert(
+    Swal.alert(
       'Delete Organization',
       `Are you sure you want to delete "${org.name}"? This action will disable tenant and administrator access.`,
       [
@@ -710,7 +710,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
           onPress: async () => {
             try {
               await organizationService.deleteOrganization(org.uid);
-              Alert.alert('Deleted', `"${org.name}" has been deleted.`);
+              Swal.alert('Deleted', `"${org.name}" has been deleted.`);
               if (viewingOrg?.uid === org.uid) {
                 setViewingOrg(null);
               }
@@ -719,7 +719,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
               }
               fetchOrganizations();
             } catch (err: any) {
-              Alert.alert('Delete Failed', err.message || 'Failed to delete organization.');
+              Swal.alert('Delete Failed', err.message || 'Failed to delete organization.');
             }
           },
         },
@@ -735,7 +735,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
       ? `Are you sure you want to inactivate "${org.name}"? Tenant and administrator access will be paused.`
       : `Are you sure you want to activate "${org.name}"? Tenant and administrator access will be restored.`;
 
-    Alert.alert(`${actionLabel} Organization`, message, [
+    Swal.alert(`${actionLabel} Organization`, message, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: actionLabel,
@@ -748,13 +748,13 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
             if (viewingOrg?.uid === org.uid) {
               setViewingOrg(updated || { ...org, isActive: nextIsActive === 1 });
             }
-            Alert.alert(
+            Swal.alert(
               `${actionLabel}d`,
               `"${org.name}" is now ${nextIsActive === 1 ? 'Active' : 'Inactive'}.`
             );
             fetchOrganizations();
           } catch (err: any) {
-            Alert.alert(
+            Swal.alert(
               `${actionLabel} Failed`,
               err.message || `Failed to ${actionLabel.toLowerCase()} organization.`
             );
@@ -1081,7 +1081,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
               <TouchableOpacity
                 style={styles.bellButton}
                 activeOpacity={0.8}
-                onPress={() => Alert.alert('Notifications', 'All systems operational. No pending alerts.')}
+                onPress={() => Swal.alert('Notifications', 'All systems operational. No pending alerts.')}
               >
                 <Icon name="bell" size={20} color="#0F172A" />
                 <View style={styles.bellBadgeDot} />
@@ -1372,8 +1372,8 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                   {createStep === 1
                     ? 'Organization Details'
                     : createStep === 2
-                    ? 'Administrator'
-                    : 'Plan & Pricing'}
+                      ? 'Administrator'
+                      : 'Plan & Pricing'}
                 </Text>
               </View>
               <TouchableOpacity onPress={closeCreateModal} style={styles.closeBtn}>
@@ -1588,7 +1588,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                       style={[
                         styles.cycleToggleBtn,
                         createForm.subscription?.billingCycle === 'monthly' &&
-                          styles.cycleToggleBtnActive,
+                        styles.cycleToggleBtnActive,
                       ]}
                       onPress={() => handleToggleBillingCycle('monthly')}
                     >
@@ -1596,7 +1596,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                         style={[
                           styles.cycleToggleBtnText,
                           createForm.subscription?.billingCycle === 'monthly' &&
-                            styles.cycleToggleBtnTextActive,
+                          styles.cycleToggleBtnTextActive,
                         ]}
                       >
                         Monthly Billing
@@ -1607,7 +1607,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                       style={[
                         styles.cycleToggleBtn,
                         createForm.subscription?.billingCycle === 'annual' &&
-                          styles.cycleToggleBtnActive,
+                        styles.cycleToggleBtnActive,
                       ]}
                       onPress={() => handleToggleBillingCycle('annual')}
                     >
@@ -1616,7 +1616,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                           style={[
                             styles.cycleToggleBtnText,
                             createForm.subscription?.billingCycle === 'annual' &&
-                              styles.cycleToggleBtnTextActive,
+                            styles.cycleToggleBtnTextActive,
                           ]}
                         >
                           Annual Billing
@@ -1687,7 +1687,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                                   (currentStart !== todayStr &&
                                     currentStart !== plus7Str &&
                                     currentStart !== nextMonthFirst)) &&
-                                  styles.startDateChipActive,
+                                styles.startDateChipActive,
                               ]}
                               activeOpacity={0.8}
                               onPress={() => setCustomStartDateMode(true)}
@@ -1700,7 +1700,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                                     (currentStart !== todayStr &&
                                       currentStart !== plus7Str &&
                                       currentStart !== nextMonthFirst)) &&
-                                    styles.startDateChipTextActive,
+                                  styles.startDateChipTextActive,
                                 ]}
                               >
                                 Custom
@@ -1719,18 +1719,18 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                         const cur = createForm.subscription?.startDate || t;
                         return cur !== t && cur !== p7 && cur !== nm;
                       })()) && (
-                      <DatePickerField
-                        value={createForm.subscription?.startDate || ''}
-                        onChange={val =>
-                          setCreateForm(prev => ({
-                            ...prev,
-                            subscription: { ...prev.subscription, startDate: val },
-                          }))
-                        }
-                        placeholder="Select start date"
-                        accentColor="#7C3AED"
-                      />
-                    )}
+                        <DatePickerField
+                          value={createForm.subscription?.startDate || ''}
+                          onChange={val =>
+                            setCreateForm(prev => ({
+                              ...prev,
+                              subscription: { ...prev.subscription, startDate: val },
+                            }))
+                          }
+                          placeholder="Select start date"
+                          accentColor="#7C3AED"
+                        />
+                      )}
 
                     {/* Computed Billing Period Preview */}
                     {(() => {
@@ -1810,8 +1810,8 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                             {dType === 'none'
                               ? 'No Discount'
                               : dType === 'percentage'
-                              ? '% Percentage'
-                              : '₹ Flat Off'}
+                                ? '% Percentage'
+                                : '₹ Flat Off'}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -1873,20 +1873,20 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
 
                     {Boolean(
                       createForm.subscription?.discountAmount &&
-                        createForm.subscription.discountAmount > 0
+                      createForm.subscription.discountAmount > 0
                     ) && (
-                      <View style={styles.priceSummaryRow}>
-                        <Text style={[styles.priceSummaryLabel, { color: '#B45309' }]}>
-                          Negotiated Concession:
-                        </Text>
-                        <Text style={[styles.priceSummaryVal, { color: '#B45309' }]}>
-                          - ₹
-                          {Number(createForm.subscription?.discountAmount).toLocaleString(
-                            'en-IN'
-                          )}
-                        </Text>
-                      </View>
-                    )}
+                        <View style={styles.priceSummaryRow}>
+                          <Text style={[styles.priceSummaryLabel, { color: '#B45309' }]}>
+                            Negotiated Concession:
+                          </Text>
+                          <Text style={[styles.priceSummaryVal, { color: '#B45309' }]}>
+                            - ₹
+                            {Number(createForm.subscription?.discountAmount).toLocaleString(
+                              'en-IN'
+                            )}
+                          </Text>
+                        </View>
+                      )}
 
                     <View style={styles.priceSummaryDivider} />
 
@@ -2001,7 +2001,7 @@ export const OrganizationsScreen: React.FC<OrganizationsScreenProps> = ({ onBack
                     />
 
                     <Button
-                      title="Create Organization"
+                      title="Create"
                       onPress={handleCreateSubmit}
                       loading={isSubmitting}
                       style={{ flex: 1.6 }}

@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
   Modal,
   ActivityIndicator,
   RefreshControl,
@@ -16,6 +15,7 @@ import {
   Linking,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -110,7 +110,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
       setLeads(res.data);
     } catch (err: any) {
       console.error('Error fetching leads:', err);
-      Alert.alert('Error', err?.message || 'Unable to load leads catalog.');
+      Swal.alert('Error', err?.message || 'Unable to load leads catalog.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -217,7 +217,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
 
   // Delete Lead
   const handleDeleteLead = (item: ILeadItem, onSuccess?: () => void) => {
-    Alert.alert(
+    Swal.alert(
       'Remove Lead',
       `Are you sure you want to remove "${item.name}" from your leads pipeline?`,
       [
@@ -228,12 +228,12 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
           onPress: async () => {
             try {
               await leadService.deleteLead(item.uid);
-              Alert.alert('Removed', 'Lead removed from CRM.');
+              Swal.alert('Removed', 'Lead removed from CRM.');
               onSuccess?.();
               fetchLeads();
             } catch (err: any) {
               console.error('Failed to delete lead:', err);
-              Alert.alert('Error', err?.message || 'Failed to remove lead.');
+              Swal.alert('Error', err?.message || 'Failed to remove lead.');
             }
           },
         },
@@ -271,10 +271,10 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
 
       if (isEditing && selectedLead) {
         await leadService.updateLead(selectedLead.uid, payload);
-        Alert.alert('Success', 'Lead updated successfully!');
+        Swal.alert('Success', 'Lead updated successfully!');
       } else {
         await leadService.createLead(payload);
-        Alert.alert(
+        Swal.alert(
           'Success',
           leadFormMode === 'quick'
             ? 'Quick lead added to pipeline!'
@@ -285,7 +285,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
       fetchLeads();
     } catch (err: any) {
       console.error('Failed to save lead:', err);
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Could not save lead.');
+      Swal.alert('Error', err?.response?.data?.message || err?.message || 'Could not save lead.');
     } finally {
       setIsSubmitting(false);
     }
@@ -367,7 +367,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
                 style={styles.bellButton}
                 activeOpacity={0.8}
                 onPress={() =>
-                  Alert.alert(
+                  Swal.alert(
                     'Leads Portfolio',
                     `Total Leads: ${leads.length}\nNew: ${counts.new || 0}\nSite Visits: ${counts.site_visit || 0}\nWon: ${counts.won || 0}`
                   )
@@ -404,7 +404,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({ onBack }) => {
                 style={styles.filterIconButton}
                 activeOpacity={0.8}
                 onPress={() =>
-                  Alert.alert(
+                  Swal.alert(
                     'Leads Summary',
                     `Total Leads: ${leads.length}\nNew: ${counts.new || 0}\nContacted: ${counts.contacted || 0}\nQualified: ${counts.qualified || 0}\nSite Visit: ${counts.site_visit || 0}\nNegotiation: ${counts.negotiation || 0}\nWon: ${counts.won || 0}\nLost: ${counts.lost || 0}`
                   )

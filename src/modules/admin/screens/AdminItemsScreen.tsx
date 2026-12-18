@@ -7,13 +7,13 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { LoadingState } from '../../../components/common';
 import { spacing, typography } from '../../../theme';
@@ -100,13 +100,13 @@ export const AdminItemsScreen: React.FC<AdminItemsScreenProps> = ({ onBack }) =>
   const handleSave = async () => {
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      Alert.alert('Validation', 'Item name must be at least 2 characters.');
+      Swal.alert('Validation', 'Item name must be at least 2 characters.');
       return;
     }
 
     const parsedPrice = price.trim() === '' ? 0 : Number(price.trim());
     if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
-      Alert.alert('Validation', 'Price must be a valid non-negative number.');
+      Swal.alert('Validation', 'Price must be a valid non-negative number.');
       return;
     }
 
@@ -132,14 +132,14 @@ export const AdminItemsScreen: React.FC<AdminItemsScreenProps> = ({ onBack }) =>
       setModalVisible(false);
       loadItems(true);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to save item.');
+      Swal.alert('Error', err?.message || 'Failed to save item.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = (item: IItem) => {
-    Alert.alert('Delete Item', `Are you sure you want to delete "${item.name}"?`, [
+    Swal.alert('Delete Item', `Are you sure you want to delete "${item.name}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -149,7 +149,7 @@ export const AdminItemsScreen: React.FC<AdminItemsScreenProps> = ({ onBack }) =>
             await itemService.deleteItem(item.uid);
             loadItems(true);
           } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Failed to delete item.');
+            Swal.alert('Error', err?.message || 'Failed to delete item.');
           }
         },
       },
@@ -161,7 +161,7 @@ export const AdminItemsScreen: React.FC<AdminItemsScreenProps> = ({ onBack }) =>
       await itemService.restoreItem(item.uid);
       loadItems(true);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to restore item.');
+      Swal.alert('Error', err?.message || 'Failed to restore item.');
     }
   };
 

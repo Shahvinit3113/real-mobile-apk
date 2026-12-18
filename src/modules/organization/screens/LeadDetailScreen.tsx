@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Linking,
-  Alert,
   Share,
   Modal,
   TextInput,
@@ -16,6 +15,7 @@ import {
   BackHandler,
   FlatList,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { DatePickerField } from '../../../components/common';
 import { ILeadItem } from '../../leads/interfaces/lead.interface';
 import { leadService } from '../../leads/services/lead.service';
@@ -259,12 +259,12 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
 
   const handleSubmitDeal = async () => {
     if (!dealPropertyUid) {
-      Alert.alert('Select Property', 'Please select a property for this deal.');
+      Swal.alert('Select Property', 'Please select a property for this deal.');
       return;
     }
     const val = Number(dealValueText);
     if (!val || val <= 0) {
-      Alert.alert('Invalid Deal Value', 'Please enter a valid deal value.');
+      Swal.alert('Invalid Deal Value', 'Please enter a valid deal value.');
       return;
     }
     try {
@@ -285,9 +285,9 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
         notes: dealNotes.trim() || null,
       });
       setIsDealModalVisible(false);
-      Alert.alert('Deal Created', `Deal & commission for ${lead.name} saved to Deals & Commissions.`);
+      Swal.alert('Deal Created', `Deal & commission for ${lead.name} saved to Deals & Commissions.`);
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Failed to create deal.');
+      Swal.alert('Error', err?.response?.data?.message || err?.message || 'Failed to create deal.');
     } finally {
       setIsSubmittingDeal(false);
     }
@@ -419,7 +419,7 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
 
   const handleCall = () => {
     if (!lead.phone) {
-      Alert.alert('No Phone', 'No phone number available for this lead.');
+      Swal.alert('No Phone', 'No phone number available for this lead.');
       return;
     }
     const cleanPhone = lead.phone.replace(/[^0-9+]/g, '');
@@ -433,7 +433,7 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
 
   const handleWhatsApp = () => {
     if (!lead.phone) {
-      Alert.alert('No Phone', 'No phone number available for this lead.');
+      Swal.alert('No Phone', 'No phone number available for this lead.');
       return;
     }
     const cleanPhone = lead.phone.replace(/[^0-9]/g, '');
@@ -456,7 +456,7 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
 
   const handleEmail = () => {
     if (!lead.email) {
-      Alert.alert('No Email', 'No email address registered for this lead.');
+      Swal.alert('No Email', 'No email address registered for this lead.');
       return;
     }
     Linking.openURL(
@@ -492,7 +492,7 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
       onLeadUpdated?.(updated);
     } catch (err: any) {
       console.error('Failed to update stage:', err);
-      Alert.alert('Error', err?.message || 'Failed to update pipeline stage.');
+      Swal.alert('Error', err?.message || 'Failed to update pipeline stage.');
     } finally {
       setIsUpdatingStage(false);
     }
@@ -514,7 +514,7 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
       setLogNote('');
     } catch (err: any) {
       console.error('Failed to log touchpoint:', err);
-      Alert.alert('Error', err?.message || 'Failed to log contact interaction.');
+      Swal.alert('Error', err?.message || 'Failed to log contact interaction.');
     } finally {
       setIsLoggingContact(false);
     }
@@ -563,12 +563,12 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
         onLeadUpdated?.(updated);
       }
 
-      Alert.alert(
+      Swal.alert(
         'Visit Scheduled!',
         `Site visit for ${lead.name} has been booked for ${friendlyDate(scheduledDate)} at ${scheduledTime}.`
       );
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Could not schedule visit.');
+      Swal.alert('Error', err?.response?.data?.message || err?.message || 'Could not schedule visit.');
     } finally {
       setIsSubmittingSchedule(false);
     }
@@ -581,7 +581,7 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
       await visitService.updateStatus(visit.uid, newStatus);
       fetchLeadVisits();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to update visit status.');
+      Swal.alert('Error', err?.message || 'Failed to update visit status.');
     }
   };
 
@@ -605,9 +605,9 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
       });
       setIsRescheduleModalVisible(false);
       fetchLeadVisits();
-      Alert.alert('Rescheduled', 'Site visit has been successfully rescheduled.');
+      Swal.alert('Rescheduled', 'Site visit has been successfully rescheduled.');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to reschedule visit.');
+      Swal.alert('Error', err?.message || 'Failed to reschedule visit.');
     } finally {
       setIsSubmittingReschedule(false);
     }
@@ -646,16 +646,16 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
         setLead(updated);
         onLeadUpdated?.(updated);
       }).catch(() => {});
-      Alert.alert('Outcome Saved', 'Site visit completed, follow-up scheduled and synced to lead history.');
+      Swal.alert('Outcome Saved', 'Site visit completed, follow-up scheduled and synced to lead history.');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to record feedback.');
+      Swal.alert('Error', err?.message || 'Failed to record feedback.');
     } finally {
       setIsSubmittingFeedback(false);
     }
   };
 
   const handleDeleteVisit = (visit: ISiteVisitItem) => {
-    Alert.alert(
+    Swal.alert(
       'Cancel Visit',
       `Cancel the site visit on ${friendlyDate(visit.scheduledDate)}?`,
       [
@@ -668,7 +668,7 @@ export const LeadDetailScreen: React.FC<LeadDetailScreenProps> = ({
               await visitService.deleteVisit(visit.uid);
               fetchLeadVisits();
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete visit.');
+              Swal.alert('Error', err?.message || 'Failed to delete visit.');
             }
           },
         },

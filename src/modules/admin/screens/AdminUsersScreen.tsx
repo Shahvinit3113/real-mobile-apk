@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
   Modal,
   ActivityIndicator,
   RefreshControl,
@@ -15,6 +14,7 @@ import {
   Platform,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -93,7 +93,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
       }
     } catch (err) {
       console.error('Error fetching organizations:', err);
-      Alert.alert('Error', 'Unable to load organizations list.');
+      Swal.alert('Error', 'Unable to load organizations list.');
     } finally {
       setIsLoadingOrgs(false);
     }
@@ -218,7 +218,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
     if (!editingUser || !selectedOrg) return;
 
     if (!editForm.firstName.trim()) {
-      Alert.alert('Validation Error', 'First name is required.');
+      Swal.alert('Validation Error', 'First name is required.');
       return;
     }
 
@@ -232,13 +232,13 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
         tenantUid: selectedOrg.uid,
       });
 
-      Alert.alert('Success', 'User profile updated successfully.');
+      Swal.alert('Success', 'User profile updated successfully.');
       setIsEditModalVisible(false);
       setEditingUser(null);
       fetchUsers();
     } catch (err: any) {
       console.error('Error updating user:', err);
-      Alert.alert('Update Failed', err?.message || 'Unable to update user.');
+      Swal.alert('Update Failed', err?.message || 'Unable to update user.');
     } finally {
       setIsSubmittingEdit(false);
     }
@@ -249,7 +249,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
     if (!selectedOrg) return;
 
     const displayName = `${user.firstName} ${user.lastName || ''}`.trim();
-    Alert.alert(
+    Swal.alert(
       'Delete User',
       `Are you sure you want to delete ${displayName}? This action cannot be undone.`,
       [
@@ -260,12 +260,12 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
           onPress: async () => {
             try {
               await adminUsersService.deleteUser(user.uid, selectedOrg.uid);
-              Alert.alert('Deleted', `${displayName} has been removed.`);
+              Swal.alert('Deleted', `${displayName} has been removed.`);
               setIsViewModalVisible(false);
               fetchUsers();
             } catch (err: any) {
               console.error('Error deleting user:', err);
-              Alert.alert('Error', err?.message || 'Failed to delete user.');
+              Swal.alert('Error', err?.message || 'Failed to delete user.');
             }
           },
         },
@@ -296,7 +296,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onBack }) =>
               <TouchableOpacity
                 style={styles.bellButton}
                 activeOpacity={0.8}
-                onPress={() => Alert.alert('Notifications', 'All systems operational. No pending alerts.')}
+                onPress={() => Swal.alert('Notifications', 'All systems operational. No pending alerts.')}
               >
                 <Icon name="bell" size={20} color="#0F172A" />
                 <View style={styles.bellBadgeDot} />

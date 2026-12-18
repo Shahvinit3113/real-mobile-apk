@@ -13,6 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Icon } from '../../../components/common/Icon';
+import { APP_CONFIG } from '../../../config';
 import { colors, spacing, typography } from '../../../theme';
 import { IUserSafe } from '../../auth/interfaces/auth.interface';
 import { propertyService } from '../../properties/services/property.service';
@@ -26,6 +27,7 @@ import { IFollowUpItem } from '../../followups/interfaces/followup.interface';
 
 interface OrganizationHomeScreenProps {
   user?: IUserSafe | null;
+  accessibleCodes?: string[];
   onNavigateTab?: (tabCode: string) => void;
 }
 
@@ -67,8 +69,13 @@ const DEFAULT_PROPERTY_STATS: IPropertyStats = {
 
 export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
   user,
+  accessibleCodes,
   onNavigateTab,
 }) => {
+  const hasAccess = useCallback(
+    (code: string) => !accessibleCodes || accessibleCodes.includes(code),
+    [accessibleCodes]
+  );
   // ── States ──
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -232,37 +239,27 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
           {/* Top Bar: Agency Branding & User Avatar */}
           <View style={styles.topBar}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <View style={styles.badgeRow}>
-                <View style={styles.agencyBadge}>
-                  <Icon name="sparkle" size={12} color="#0D9488" style={{ marginRight: 5 }} />
-                  <Text style={styles.agencyBadgeText} numberOfLines={1}>
-                    {user?.tenantName || 'SKYLINE REALTY & PROPERTIES'}
-                  </Text>
-                </View>
-                <View style={styles.liveIndicator}>
-                  <View style={styles.liveDot} />
-                  <Text style={styles.liveText}>OPERATIONAL</Text>
-                </View>
-              </View>
-
               <Text style={styles.greetingText}>
-                {greetingTime}, {user?.firstName || 'Agent'} 👋
+                {greetingTime}, {user?.firstName || 'Agent'}
               </Text>
-              <Text style={styles.subGreetingText}>
-                {todayFormatted} • Agency Executive Dashboard
+              <Text style={styles.subGreetingText} numberOfLines={1}>
+                {todayFormatted}
+                {user?.tenantName ? ` • ${user.tenantName}` : ''}
               </Text>
             </View>
 
             <View style={styles.headerRightActions}>
-              <TouchableOpacity
-                style={styles.bellButton}
-                activeOpacity={0.8}
-                onPress={() => onNavigateTab?.('NOTIFICATIONS')}
-                accessibilityLabel="Notifications"
-              >
-                <Icon name="bell" size={20} color="#FFFFFF" />
-                <View style={styles.bellBadgeDot} />
-              </TouchableOpacity>
+              {hasAccess('NOTIFICATIONS') && (
+                <TouchableOpacity
+                  style={styles.bellButton}
+                  activeOpacity={0.8}
+                  onPress={() => onNavigateTab?.('NOTIFICATIONS')}
+                  accessibilityLabel="Notifications"
+                >
+                  <Icon name="bell" size={19} color="#FFFFFF" />
+                  <View style={styles.bellBadgeDot} />
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity
                 style={styles.avatarCircle}
@@ -270,11 +267,6 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
                 onPress={() => onNavigateTab?.('PROFILE')}
               >
                 <Text style={styles.avatarText}>{userInitials}</Text>
-                {user?.roleName && (
-                  <View style={styles.avatarRoleBadge}>
-                    <Text style={styles.avatarRoleText}>{(user.roleName).slice(0, 3).toUpperCase()}</Text>
-                  </View>
-                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -325,6 +317,21 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
               </View>
             </View>
 
+            {/* Visual Availability Bar */}
+            <View style={styles.splitBarTrack}>
+              <View
+                style={[
+                  styles.splitBarFill,
+                  {
+                    width: `${propertyStats.total > 0
+                        ? Math.max(8, Math.round((propertyStats.available / propertyStats.total) * 100))
+                        : 0
+                      }%`,
+                  },
+                ]}
+              />
+            </View>
+
             {/* Inventory Status Distribution Pills */}
             <View style={styles.inventoryBreakdownRow}>
               <View style={styles.invPill}>
@@ -350,206 +357,212 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
         </View>
 
         {/* ════════════════════════════════════════════════════════════════════
-            2. CORE OPERATIONS METRIC MATRIX (4 Interactive Cards)
+            2. CORE OPERATIONS METRIC MATRIX (2x2 Grid)
         ════════════════════════════════════════════════════════════════════ */}
-        <View style={styles.metricsWrapper}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.metricsScroll}
+        <View style={styles.metricsGrid}>
+          {/* Card 1: Properties */}
+          <TouchableOpacity
+            style={styles.metricCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab?.('PROPERTIES')}
           >
-            {/* Card 1: Properties */}
-            <TouchableOpacity
-              style={styles.metricCard}
-              activeOpacity={0.8}
-              onPress={() => onNavigateTab?.('PROPERTIES')}
-            >
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: '#F0FDFA' }]}>
-                  <Icon name="properties" size={18} color="#0D9488" />
-                </View>
-                <View style={[styles.metricBadgeWrap, { backgroundColor: '#DCFCE7' }]}>
-                  <Text style={[styles.metricBadge, { color: '#16A34A' }]}>
-                    {propertyStats.available} Active
-                  </Text>
-                </View>
+            <View style={styles.metricTopRow}>
+              <View style={[styles.metricIconBox, { backgroundColor: '#F0FDFA' }]}>
+                <Icon name="properties" size={18} color="#0D9488" />
               </View>
-              <Text style={styles.metricValue}>{propertyStats.total || 0}</Text>
-              <Text style={styles.metricLabel}>Properties</Text>
-              <Text style={styles.metricSubInfo}>
-                {propertyStats.underOffer} under escrow
-              </Text>
-            </TouchableOpacity>
-
-            {/* Card 2: Leads */}
-            <TouchableOpacity
-              style={styles.metricCard}
-              activeOpacity={0.8}
-              onPress={() => onNavigateTab?.('LEADS')}
-            >
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: '#EFF6FF' }]}>
-                  <Icon name="leads" size={18} color="#2563EB" />
-                </View>
-                <View style={[styles.metricBadgeWrap, { backgroundColor: '#FEF3C7' }]}>
-                  <Text style={[styles.metricBadge, { color: '#D97706' }]}>
-                    {leadStats.hot} Hot
-                  </Text>
-                </View>
+              <View style={[styles.metricBadgeWrap, { backgroundColor: '#DCFCE7' }]}>
+                <Text style={[styles.metricBadge, { color: '#16A34A' }]}>
+                  {propertyStats.available} Active
+                </Text>
               </View>
-              <Text style={styles.metricValue}>{leadStats.total || 0}</Text>
-              <Text style={styles.metricLabel}>Active Clients</Text>
-              <Text style={styles.metricSubInfo}>
-                {leadStats.new} new inquiries
-              </Text>
-            </TouchableOpacity>
+            </View>
+            <Text style={styles.metricValue}>{propertyStats.total || 0}</Text>
+            <Text style={styles.metricLabel}>Properties</Text>
+            <Text style={styles.metricSubInfo}>
+              {propertyStats.underOffer} under offer
+            </Text>
+          </TouchableOpacity>
 
-            {/* Card 3: Site Visits */}
-            <TouchableOpacity
-              style={styles.metricCard}
-              activeOpacity={0.8}
-              onPress={() => onNavigateTab?.('VISITS')}
-            >
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: '#F3E8FF' }]}>
-                  <Icon name="calendar" size={18} color="#9333EA" />
-                </View>
-                <View style={[styles.metricBadgeWrap, { backgroundColor: '#F3E8FF' }]}>
-                  <Text style={[styles.metricBadge, { color: '#7E22CE' }]}>
-                    {visitCounts.today} Today
-                  </Text>
-                </View>
+          {/* Card 2: Leads */}
+          <TouchableOpacity
+            style={styles.metricCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab?.('LEADS')}
+          >
+            <View style={styles.metricTopRow}>
+              <View style={[styles.metricIconBox, { backgroundColor: '#EFF6FF' }]}>
+                <Icon name="leads" size={18} color="#2563EB" />
               </View>
-              <Text style={styles.metricValue}>{visitCounts.all || 0}</Text>
-              <Text style={styles.metricLabel}>Site Visits</Text>
-              <Text style={styles.metricSubInfo}>
-                {visitCounts.upcoming} upcoming
-              </Text>
-            </TouchableOpacity>
+              <View style={[styles.metricBadgeWrap, { backgroundColor: '#FEF3C7' }]}>
+                <Text style={[styles.metricBadge, { color: '#D97706' }]}>
+                  {leadStats.hot} Hot
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.metricValue}>{leadStats.total || 0}</Text>
+            <Text style={styles.metricLabel}>Active Leads</Text>
+            <Text style={styles.metricSubInfo}>
+              {leadStats.new} new inquiries
+            </Text>
+          </TouchableOpacity>
 
-            {/* Card 4: Follow-ups */}
-            <TouchableOpacity
-              style={styles.metricCard}
-              activeOpacity={0.8}
-              onPress={() => onNavigateTab?.('FOLLOW_UPS')}
-            >
-              <View style={styles.metricTopRow}>
-                <View style={[styles.metricIconBox, { backgroundColor: '#FFF7ED' }]}>
-                  <Icon name="follow-ups" size={18} color="#EA580C" />
-                </View>
-                <View
+          {/* Card 3: Site Visits */}
+          <TouchableOpacity
+            style={styles.metricCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab?.('VISITS')}
+          >
+            <View style={styles.metricTopRow}>
+              <View style={[styles.metricIconBox, { backgroundColor: '#FAF5FF' }]}>
+                <Icon name="calendar" size={18} color="#7C3AED" />
+              </View>
+              <View style={[styles.metricBadgeWrap, { backgroundColor: '#F3E8FF' }]}>
+                <Text style={[styles.metricBadge, { color: '#7E22CE' }]}>
+                  {visitCounts.today} Today
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.metricValue}>{visitCounts.all || 0}</Text>
+            <Text style={styles.metricLabel}>Site Visits</Text>
+            <Text style={styles.metricSubInfo}>
+              {visitCounts.upcoming} upcoming
+            </Text>
+          </TouchableOpacity>
+
+          {/* Card 4: Follow-ups */}
+          <TouchableOpacity
+            style={styles.metricCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab?.('FOLLOW_UPS')}
+          >
+            <View style={styles.metricTopRow}>
+              <View style={[styles.metricIconBox, { backgroundColor: '#FFF7ED' }]}>
+                <Icon name="follow-ups" size={18} color="#EA580C" />
+              </View>
+              <View
+                style={[
+                  styles.metricBadgeWrap,
+                  {
+                    backgroundColor:
+                      followUpCounts.overdue > 0 ? '#FEE2E2' : '#DCFCE7',
+                  },
+                ]}
+              >
+                <Text
                   style={[
-                    styles.metricBadgeWrap,
+                    styles.metricBadge,
                     {
-                      backgroundColor:
-                        followUpCounts.overdue > 0 ? '#FEE2E2' : '#DCFCE7',
+                      color:
+                        followUpCounts.overdue > 0 ? '#DC2626' : '#16A34A',
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.metricBadge,
-                      {
-                        color:
-                          followUpCounts.overdue > 0 ? '#DC2626' : '#16A34A',
-                      },
-                    ]}
-                  >
-                    {followUpCounts.overdue > 0
-                      ? `${followUpCounts.overdue} Overdue`
-                      : 'On track'}
-                  </Text>
-                </View>
+                  {followUpCounts.overdue > 0
+                    ? `${followUpCounts.overdue} Overdue`
+                    : 'On track'}
+                </Text>
               </View>
-              <Text style={styles.metricValue}>{followUpCounts.today || 0}</Text>
-              <Text style={styles.metricLabel}>Tasks Due Today</Text>
-              <Text style={styles.metricSubInfo}>
-                {followUpCounts.all} total active
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
+            </View>
+            <Text style={styles.metricValue}>{followUpCounts.today || 0}</Text>
+            <Text style={styles.metricLabel}>Due Today</Text>
+            <Text style={styles.metricSubInfo}>
+              {followUpCounts.all} total active
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* ════════════════════════════════════════════════════════════════════
             3. ACTION COMMAND HUB (Quick Actions)
         ════════════════════════════════════════════════════════════════════ */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Command Actions</Text>
-          <Text style={styles.sectionSubtitle}>1-Tap CRM workflows</Text>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <Text style={styles.sectionSubtitle}>1-tap CRM shortcuts</Text>
         </View>
 
         <View style={styles.quickActionsGrid}>
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            activeOpacity={0.8}
-            onPress={() => onNavigateTab?.('PROPERTIES')}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: '#E0F2FE' }]}>
-              <Icon name="properties" size={20} color="#0284C7" />
-            </View>
-            <Text style={styles.quickActionTitle}>+ Add Property</Text>
-            <Text style={styles.quickActionSub}>Listing catalog</Text>
-          </TouchableOpacity>
+          {hasAccess('PROPERTIES') && (
+            <TouchableOpacity
+              style={styles.quickActionBtn}
+              activeOpacity={0.8}
+              onPress={() => onNavigateTab?.('PROPERTIES')}
+            >
+              <View style={[styles.quickActionIconWrap, { backgroundColor: '#E0F2FE' }]}>
+                <Icon name="properties" size={19} color="#0284C7" />
+              </View>
+              <Text style={styles.quickActionTitle}>Add Property</Text>
+              <Text style={styles.quickActionSub}>Listing catalog</Text>
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            activeOpacity={0.8}
-            onPress={() => onNavigateTab?.('LEADS')}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: '#DCFCE7' }]}>
-              <Icon name="leads" size={20} color="#16A34A" />
-            </View>
-            <Text style={styles.quickActionTitle}>+ New Lead</Text>
-            <Text style={styles.quickActionSub}>Capture buyer</Text>
-          </TouchableOpacity>
+          {hasAccess('LEADS') && (
+            <TouchableOpacity
+              style={styles.quickActionBtn}
+              activeOpacity={0.8}
+              onPress={() => onNavigateTab?.('LEADS')}
+            >
+              <View style={[styles.quickActionIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                <Icon name="leads" size={19} color="#16A34A" />
+              </View>
+              <Text style={styles.quickActionTitle}>New Lead</Text>
+              <Text style={styles.quickActionSub}>Capture buyer</Text>
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            activeOpacity={0.8}
-            onPress={() => onNavigateTab?.('VISITS')}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: '#F3E8FF' }]}>
-              <Icon name="visits" size={20} color="#9333EA" />
-            </View>
-            <Text style={styles.quickActionTitle}>+ Site Visit</Text>
-            <Text style={styles.quickActionSub}>Walkthrough</Text>
-          </TouchableOpacity>
+          {hasAccess('VISITS') && (
+            <TouchableOpacity
+              style={styles.quickActionBtn}
+              activeOpacity={0.8}
+              onPress={() => onNavigateTab?.('VISITS')}
+            >
+              <View style={[styles.quickActionIconWrap, { backgroundColor: '#F3E8FF' }]}>
+                <Icon name="visits" size={19} color="#9333EA" />
+              </View>
+              <Text style={styles.quickActionTitle}>Site Visit</Text>
+              <Text style={styles.quickActionSub}>Schedule tour</Text>
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            activeOpacity={0.8}
-            onPress={() => onNavigateTab?.('FOLLOW_UPS')}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: '#FFEDD5' }]}>
-              <Icon name="follow-ups" size={20} color="#EA580C" />
-            </View>
-            <Text style={styles.quickActionTitle}>+ Task / Call</Text>
-            <Text style={styles.quickActionSub}>Client reminder</Text>
-          </TouchableOpacity>
+          {hasAccess('FOLLOW_UPS') && (
+            <TouchableOpacity
+              style={styles.quickActionBtn}
+              activeOpacity={0.8}
+              onPress={() => onNavigateTab?.('FOLLOW_UPS')}
+            >
+              <View style={[styles.quickActionIconWrap, { backgroundColor: '#FFEDD5' }]}>
+                <Icon name="follow-ups" size={19} color="#EA580C" />
+              </View>
+              <Text style={styles.quickActionTitle}>Follow-up</Text>
+              <Text style={styles.quickActionSub}>Call reminder</Text>
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            activeOpacity={0.8}
-            onPress={() => onNavigateTab?.('USERS')}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: '#EEF2FF' }]}>
-              <Icon name="users" size={20} color="#4F46E5" />
-            </View>
-            <Text style={styles.quickActionTitle}>👥 Staff & Team</Text>
-            <Text style={styles.quickActionSub}>Assign & roles</Text>
-          </TouchableOpacity>
+          {hasAccess('USERS') && (
+            <TouchableOpacity
+              style={styles.quickActionBtn}
+              activeOpacity={0.8}
+              onPress={() => onNavigateTab?.('USERS')}
+            >
+              <View style={[styles.quickActionIconWrap, { backgroundColor: '#EEF2FF' }]}>
+                <Icon name="users" size={19} color="#4F46E5" />
+              </View>
+              <Text style={styles.quickActionTitle}>Staff & Team</Text>
+              <Text style={styles.quickActionSub}>Seats & roles</Text>
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            activeOpacity={0.8}
-            onPress={() => onNavigateTab?.('REPORTS_ANALYTICS')}
-          >
-            <View style={[styles.quickActionIconWrap, { backgroundColor: '#CCFBF1' }]}>
-              <Icon name="reports" size={20} color="#0D9488" />
-            </View>
-            <Text style={styles.quickActionTitle}>📊 Analytics</Text>
-            <Text style={styles.quickActionSub}>Pipeline reports</Text>
-          </TouchableOpacity>
+          {hasAccess('REPORTS_ANALYTICS') && (
+            <TouchableOpacity
+              style={styles.quickActionBtn}
+              activeOpacity={0.8}
+              onPress={() => onNavigateTab?.('REPORTS_ANALYTICS')}
+            >
+              <View style={[styles.quickActionIconWrap, { backgroundColor: '#CCFBF1' }]}>
+                <Icon name="reports" size={19} color="#0D9488" />
+              </View>
+              <Text style={styles.quickActionTitle}>Analytics</Text>
+              <Text style={styles.quickActionSub}>Agency metrics</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* ════════════════════════════════════════════════════════════════════
@@ -611,7 +624,7 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
                       {task.title}
                     </Text>
                     <Text style={styles.taskDueTime}>
-                      🕒 {task.dueTime || 'Today'} · {task.type ? task.type.toUpperCase() : 'CALL'}
+                      {task.dueTime || 'Today'} · {task.type ? task.type.toUpperCase() : 'CALL'}
                     </Text>
                   </View>
                 </View>
@@ -646,8 +659,8 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
             onPress={() => onNavigateTab?.('FOLLOW_UPS')}
             activeOpacity={0.8}
           >
-            <View style={styles.emptyIconBox}>
-              <Text style={{ fontSize: 20 }}>🎉</Text>
+            <View style={[styles.emptyIconBox, { backgroundColor: '#DCFCE7' }]}>
+              <Icon name="check" size={18} color="#16A34A" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.emptyTitle}>All Follow-ups Completed!</Text>
@@ -698,8 +711,8 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
                         visit.status === 'completed'
                           ? '#DCFCE7'
                           : visit.status === 'cancelled'
-                          ? '#FEE2E2'
-                          : '#FEF3C7',
+                            ? '#FEE2E2'
+                            : '#FEF3C7',
                     },
                   ]}
                 >
@@ -711,8 +724,8 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
                           visit.status === 'completed'
                             ? '#16A34A'
                             : visit.status === 'cancelled'
-                            ? '#DC2626'
-                            : '#D97706',
+                              ? '#DC2626'
+                              : '#D97706',
                       },
                     ]}
                   >
@@ -797,9 +810,9 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.leadsListContainer}>
-          {recentHotLeads.length > 0 ? (
-            recentHotLeads.map(lead => (
+        {recentHotLeads.length > 0 ? (
+          <View style={styles.leadsListContainer}>
+            {recentHotLeads.map(lead => (
               <TouchableOpacity
                 key={lead.uid}
                 style={styles.leadItemCard}
@@ -818,7 +831,7 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
                     </Text>
                     {lead.priority === 'hot' && (
                       <View style={styles.hotBadge}>
-                        <Text style={styles.hotBadgeText}>🔥 HOT</Text>
+                        <Text style={styles.hotBadgeText}>HOT</Text>
                       </View>
                     )}
                     {lead.stage && (
@@ -838,24 +851,24 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
                 </View>
                 <Icon name="chevron-right" size={14} color="#CBD5E1" />
               </TouchableOpacity>
-            ))
-          ) : (
-            <TouchableOpacity
-              style={styles.emptyCardBanner}
-              onPress={() => onNavigateTab?.('LEADS')}
-              activeOpacity={0.8}
-            >
-              <View style={styles.emptyIconBox}>
-                <Icon name="leads" size={18} color="#16A34A" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.emptyTitle}>No Leads Yet</Text>
-                <Text style={styles.emptySub}>Tap to capture your first client inquiry.</Text>
-              </View>
-              <Icon name="chevron-right" size={14} color="#0D9488" />
-            </TouchableOpacity>
-          )}
-        </View>
+            ))}
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.emptyCardBanner}
+            onPress={() => onNavigateTab?.('LEADS')}
+            activeOpacity={0.8}
+          >
+            <View style={styles.emptyIconBox}>
+              <Icon name="leads" size={18} color="#16A34A" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.emptyTitle}>No Leads Yet</Text>
+              <Text style={styles.emptySub}>Tap to capture your first client inquiry.</Text>
+            </View>
+            <Icon name="chevron-right" size={14} color="#0D9488" />
+          </TouchableOpacity>
+        )}
 
         {/* ════════════════════════════════════════════════════════════════════
             8. FEATURED PROPERTIES CATALOG
@@ -870,9 +883,9 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.propertiesContainer}>
-          {recentProperties.length > 0 ? (
-            recentProperties.map(property => (
+        {recentProperties.length > 0 ? (
+          <View style={styles.propertiesContainer}>
+            {recentProperties.map(property => (
               <TouchableOpacity
                 key={property.uid}
                 style={styles.propertyItemCard}
@@ -902,24 +915,24 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
                 </View>
                 <Icon name="chevron-right" size={14} color="#CBD5E1" />
               </TouchableOpacity>
-            ))
-          ) : (
-            <TouchableOpacity
-              style={styles.emptyCardBanner}
-              onPress={() => onNavigateTab?.('PROPERTIES')}
-              activeOpacity={0.8}
-            >
-              <View style={styles.emptyIconBox}>
-                <Icon name="properties" size={18} color="#0284C7" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.emptyTitle}>Add Your First Property</Text>
-                <Text style={styles.emptySub}>Start building your agency inventory catalog.</Text>
-              </View>
-              <Icon name="chevron-right" size={14} color="#0D9488" />
-            </TouchableOpacity>
-          )}
-        </View>
+            ))}
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.emptyCardBanner}
+            onPress={() => onNavigateTab?.('PROPERTIES')}
+            activeOpacity={0.8}
+          >
+            <View style={styles.emptyIconBox}>
+              <Icon name="properties" size={18} color="#0284C7" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.emptyTitle}>Add Your First Property</Text>
+              <Text style={styles.emptySub}>Start building your agency inventory catalog.</Text>
+            </View>
+            <Icon name="chevron-right" size={14} color="#0D9488" />
+          </TouchableOpacity>
+        )}
 
         {/* ════════════════════════════════════════════════════════════════════
             9. AGENCY SYSTEM HEALTH FOOTER
@@ -928,11 +941,11 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
           <View style={styles.systemHealthLeft}>
             <Icon name="shield" size={16} color="#10B981" />
             <Text style={styles.systemHealthTitle}>
-              Real Estate OS • Professional Plan
+              {APP_CONFIG.NAME} • {user?.tenantPlanName || APP_CONFIG.DEFAULT_PLAN}
             </Text>
           </View>
           <Text style={styles.systemHealthSub}>
-            All CRM services & notifications active ✓
+            All CRM services & live sync active
           </Text>
         </View>
       </ScrollView>
@@ -954,11 +967,11 @@ const styles = StyleSheet.create({
   /* 1. Hero Navy Header */
   heroHeader: {
     backgroundColor: colors.navy,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     paddingTop: Platform.OS === 'ios' ? 12 : 16,
     paddingHorizontal: 16,
-    paddingBottom: 22,
+    paddingBottom: 34,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.15,
@@ -1160,6 +1173,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#34D399',
   },
+  splitBarTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#334155',
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  splitBarFill: {
+    height: '100%',
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+  },
   inventoryBreakdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1185,17 +1210,17 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
   },
 
-  /* 2. Operations Metric Matrix */
-  metricsWrapper: {
-    marginTop: -10,
-    marginBottom: 18,
-  },
-  metricsScroll: {
+  /* 2. Operations Metric Matrix (2x2 Grid) */
+  metricsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
-    gap: 12,
+    marginTop: -20,
+    marginBottom: 14,
+    gap: 10,
   },
   metricCard: {
-    width: 140,
+    width: (SCREEN_WIDTH - 32 - 10) / 2,
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 14,
@@ -1203,9 +1228,9 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 3,
   },
   metricTopRow: {
     flexDirection: 'row',

@@ -8,10 +8,10 @@ import {
   TextInput,
   Switch,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon, KeyboardAwareScrollView } from '../../../components/common';
 import { colors, spacing } from '../../../theme';
 import { IRoleItem } from '../interfaces/role.interface';
@@ -70,19 +70,19 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({
           description: description.trim() || undefined,
           isActive: isActive ? 1 : 0,
         });
-        Alert.alert('Success', `Role "${updated.name}" updated successfully.`);
+        Swal.alert('Success', `Role "${updated.name}" updated successfully.`);
         onSuccess(updated);
       } else {
         const created = await roleService.createRole({
           name: trimmedName,
           description: description.trim() || undefined,
         });
-        Alert.alert('Success', `Role "${created.name}" created successfully.`);
+        Swal.alert('Success', `Role "${created.name}" created successfully.`);
         onSuccess(created);
       }
       onClose();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to save role. Please try again.');
+      Swal.alert('Error', err?.message || 'Failed to save role. Please try again.');
     } finally {
       setLoading(false);
     }

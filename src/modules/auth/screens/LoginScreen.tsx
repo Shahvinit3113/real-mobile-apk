@@ -7,8 +7,8 @@ import {
   SafeAreaView,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Button, Input, Card, KeyboardAwareScrollView } from '../../../components/common';
 import { useAuth } from '../hooks/useAuth';
 import { validateLogin } from '../validators/auth.validator';
@@ -34,7 +34,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = () => {
     try {
       await login({ email: email.trim(), password });
     } catch (err: any) {
-      Alert.alert(
+      Swal.alert(
         'Login Failed',
         err.message || 'Invalid credentials or server unavailable.'
       );

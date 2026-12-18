@@ -3,8 +3,10 @@ import { View, StyleProp, ViewStyle } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import {
   ArrowLeft,
+  ArrowRight,
   BarChart3,
   Bell,
+  BookOpen,
   Briefcase,
   Building2,
   Calendar,
@@ -18,6 +20,7 @@ import {
   Eye,
   EyeOff,
   Handshake,
+  HelpCircle,
   Home,
   LayoutGrid,
   Lock,
@@ -73,7 +76,11 @@ export type IconName =
   | 'chevron-right'
   | 'chevron-left'
   | 'arrow-left'
+  | 'arrow-right'
   | 'chevron-down'
+  | 'guide'
+  | 'help'
+  | 'how-to-use'
   | 'plus'
   | 'check'
   | 'sparkle'
@@ -134,8 +141,12 @@ const ICON_MAP: Record<string, LucideIcon> = {
   settings: Settings,
   'chevron-left': ChevronLeft,
   'arrow-left': ArrowLeft,
+  'arrow-right': ArrowRight,
   'chevron-right': ChevronRight,
   'chevron-down': ChevronDown,
+  guide: BookOpen,
+  'how-to-use': BookOpen,
+  help: HelpCircle,
   plus: Plus,
   check: Check,
   sparkle: Sparkles,

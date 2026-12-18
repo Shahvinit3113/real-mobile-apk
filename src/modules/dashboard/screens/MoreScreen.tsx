@@ -5,8 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { colors, spacing, typography } from '../../../theme';
 import { IUserSafe } from '../../auth/interfaces/auth.interface';
@@ -45,12 +45,12 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
     if (onSelectMenu) {
       onSelectMenu(menu);
     } else {
-      Alert.alert(menu.name, `Navigating to ${menu.name} (${menu.route})`);
+      Swal.alert(menu.name, `Navigating to ${menu.name} (${menu.route})`);
     }
   };
 
   const handleLogoutPress = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+    Swal.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign Out', style: 'destructive', onPress: onLogout },
     ]);
@@ -68,7 +68,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
           <TouchableOpacity
             style={styles.bellButton}
             activeOpacity={0.7}
-            onPress={() => Alert.alert('Notifications', 'You have no unread notifications.')}
+            onPress={() => Swal.alert('Notifications', 'You have no unread notifications.')}
           >
             <Icon name="bell" size={20} color={colors.text} />
             <View style={styles.bellBadgeDot} />

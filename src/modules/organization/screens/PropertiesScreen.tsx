@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
   Modal,
   ActivityIndicator,
   RefreshControl,
@@ -16,6 +15,7 @@ import {
   Image,
   BackHandler,
 } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -246,7 +246,7 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
       setProperties(list);
     } catch (err: any) {
       console.error('Error fetching properties:', err);
-      Alert.alert('Error', err?.message || 'Unable to load properties catalog.');
+      Swal.alert('Error', err?.message || 'Unable to load properties catalog.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -385,27 +385,27 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
   const handleSubmitForm = async () => {
     if (!form.title || form.title.trim().length < 3) {
       setActiveFormTab('basic');
-      Alert.alert('Required Field *', 'Property Title * must be at least 3 characters.');
+      Swal.alert('Required Field *', 'Property Title * must be at least 3 characters.');
       return;
     }
     if (!form.price || Number(form.price) <= 0) {
       setActiveFormTab('pricing');
-      Alert.alert('Required Field *', 'Valid Asking Price (INR) * is required.');
+      Swal.alert('Required Field *', 'Valid Asking Price (INR) * is required.');
       return;
     }
     if (!form.locality || !form.locality.trim()) {
       setActiveFormTab('location');
-      Alert.alert('Required Field *', 'Locality / Landmark * is required.');
+      Swal.alert('Required Field *', 'Locality / Landmark * is required.');
       return;
     }
     if (!form.city || !form.city.trim()) {
       setActiveFormTab('location');
-      Alert.alert('Required Field *', 'City * is required.');
+      Swal.alert('Required Field *', 'City * is required.');
       return;
     }
     if (!form.state || !form.state.trim()) {
       setActiveFormTab('location');
-      Alert.alert('Required Field *', 'State * is required.');
+      Swal.alert('Required Field *', 'State * is required.');
       return;
     }
 
@@ -436,10 +436,10 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
 
       if (isEditing && selectedProperty) {
         await propertyService.updateProperty(selectedProperty.uid, payload);
-        Alert.alert('Success', 'Property updated successfully!');
+        Swal.alert('Success', 'Property updated successfully!');
       } else {
         await propertyService.createProperty(payload);
-        Alert.alert('Success', 'New property listed successfully!');
+        Swal.alert('Success', 'New property listed successfully!');
       }
       setIsFormModalVisible(false);
       fetchProperties();
@@ -448,7 +448,7 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
       const detailMsg = Array.isArray(err?.response?.data?.errors)
         ? err.response.data.errors.map((e: any) => `${e.field || ''}: ${e.message}`).join('\n')
         : (err?.response?.data?.message || err?.message || 'Could not save property.');
-      Alert.alert('Could Not Save Property', detailMsg);
+      Swal.alert('Could Not Save Property', detailMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -456,7 +456,7 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
 
   // Delete Property
   const handleDeleteProperty = (item: IPropertyItem, onSuccess?: () => void) => {
-    Alert.alert(
+    Swal.alert(
       'Remove Property',
       `Are you sure you want to remove "${item.title}" from your agency listings?`,
       [
@@ -467,12 +467,12 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
           onPress: async () => {
             try {
               await propertyService.deleteProperty(item.uid);
-              Alert.alert('Removed', 'Property removed from inventory.');
+              Swal.alert('Removed', 'Property removed from inventory.');
               onSuccess?.();
               fetchProperties();
             } catch (err: any) {
               console.error('Error deleting property:', err);
-              Alert.alert('Error', err?.message || 'Failed to remove property.');
+              Swal.alert('Error', err?.message || 'Failed to remove property.');
             }
           },
         },
@@ -540,7 +540,7 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
                 style={styles.bellButton}
                 activeOpacity={0.8}
                 onPress={() =>
-                  Alert.alert(
+                  Swal.alert(
                     'Properties Portfolio',
                     `Total Listings: ${properties.length}\nAvailable: ${counts.available}\nUnder Offer: ${counts.underOffer}\nSold: ${counts.sold}`
                   )
@@ -577,7 +577,7 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
                 style={styles.filterIconButton}
                 activeOpacity={0.8}
                 onPress={() =>
-                  Alert.alert(
+                  Swal.alert(
                     'Inventory Summary',
                     `Total Listings: ${properties.length}\nAvailable: ${counts.available}\nUnder Offer: ${counts.underOffer}\nSold: ${counts.sold}`
                   )

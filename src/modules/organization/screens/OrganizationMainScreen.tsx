@@ -1,10 +1,14 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, StyleSheet, StatusBar, BackHandler, Alert } from 'react-native';
+import { View, StyleSheet, StatusBar, BackHandler } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { colors } from '../../../theme';
 import { getPartitionedOrganizationMenus } from '../constants/organizationMenu.constants';
+import { buildAgentGuideData } from '../constants/agentGuide.constants';
+import { storageService } from '../../../services/storage/storage.service';
 import { OrganizationBottomTabBar } from '../components/OrganizationBottomTabBar';
+import { AgentOnboardingModal } from '../components/AgentOnboardingModal';
 import { OrganizationHomeScreen } from './OrganizationHomeScreen';
 import { PropertiesScreen } from './PropertiesScreen';
 import { LeadsScreen } from './LeadsScreen';
@@ -20,6 +24,7 @@ import { OrganizationMoreScreen } from './OrganizationMoreScreen';
 import { OrganizationProfileScreen } from './OrganizationProfileScreen';
 import { OrganizationUsersScreen } from './OrganizationUsersScreen';
 import { OrganizationRolesScreen } from './OrganizationRolesScreen';
+import { AgentGuideScreen } from './AgentGuideScreen';
 
 interface OrganizationMainScreenProps {}
 
@@ -27,11 +32,43 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
   const { user, permissions, logout, refreshUserProfile } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('HOME');
   const [navHistory, setNavHistory] = useState<string[]>(['HOME']);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
 
   // Partition agency/organization menus (isOrganization === 1, filtered by user limit > 1)
   const { primaryMenus, moreMenus } = useMemo(() => {
     return getPartitionedOrganizationMenus(permissions, user);
   }, [permissions, user]);
+
+  const guideData = useMemo(() => {
+    return buildAgentGuideData(permissions, primaryMenus, moreMenus, user);
+  }, [permissions, primaryMenus, moreMenus, user]);
+
+  // Trigger first-time onboarding guide automatically on initial login/install
+  useEffect(() => {
+    let mounted = true;
+    const checkFirstTime = async () => {
+      const storageKey = `@agent_onboarding_seen_${user?.uid || 'guest'}`;
+      const seen = await storageService.getItem(storageKey);
+      if (mounted && seen !== '1') {
+        setShowOnboarding(true);
+      }
+    };
+    checkFirstTime();
+    return () => {
+      mounted = false;
+    };
+  }, [user?.uid]);
+
+  const handleCloseOnboarding = useCallback(async () => {
+    setShowOnboarding(false);
+    const storageKey = `@agent_onboarding_seen_${user?.uid || 'guest'}`;
+    await storageService.setItem(storageKey, '1');
+  }, [user?.uid]);
+
+  const accessibleCodes = useMemo(
+    () => [...primaryMenus, ...moreMenus].map(m => m.code),
+    [primaryMenus, moreMenus]
+  );
 
   const isHome = activeTab === 'HOME';
 
@@ -64,7 +101,7 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
     }
 
     // At root HOME: confirm before closing app
-    Alert.alert(
+    Swal.alert(
       'Exit App',
       'Are you sure you want to exit the app?',
       [
@@ -98,6 +135,7 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
         {activeTab === 'HOME' ? (
           <OrganizationHomeScreen
             user={user}
+            accessibleCodes={accessibleCodes}
             onNavigateTab={tabCode => navigateTo(tabCode)}
           />
         ) : activeTab === 'PROPERTIES' ? (
@@ -124,6 +162,16 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
           <OrganizationNotificationsScreen onBack={handleBack} onNavigateTab={navigateTo} />
         ) : activeTab === 'SETTINGS' ? (
           <OrganizationSettingsScreen onBack={handleBack} />
+        ) : activeTab === 'HOW_TO_USE' ? (
+          <AgentGuideScreen
+            user={user}
+            permissions={permissions}
+            primaryMenus={primaryMenus}
+            moreMenus={moreMenus}
+            onBack={handleBack}
+            onNavigateTab={navigateTo}
+            onReplayTour={() => setShowOnboarding(true)}
+          />
         ) : activeTab === 'PROFILE' ? (
           <OrganizationProfileScreen
             user={user}
@@ -156,12 +204,20 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
             'REPORTS_ANALYTICS',
             'NOTIFICATIONS',
             'SETTINGS',
+            'HOW_TO_USE',
           ].includes(activeTab)
             ? 'MORE'
             : activeTab
         }
         primaryMenus={primaryMenus}
         onSelectTab={tabCode => navigateTo(tabCode)}
+      />
+
+      {/* First-Time Agent Walkthrough Modal */}
+      <AgentOnboardingModal
+        visible={showOnboarding}
+        steps={guideData.steps}
+        onClose={handleCloseOnboarding}
       />
     </SafeAreaView>
   );

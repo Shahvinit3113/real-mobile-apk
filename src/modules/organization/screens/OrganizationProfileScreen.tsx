@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
 import { colors, spacing, typography } from '../../../theme';
 import { IUserSafe, IMenuPermissionItem } from '../../auth/interfaces/auth.interface';
@@ -81,10 +82,6 @@ export const OrganizationProfileScreen: React.FC<OrganizationProfileScreenProps>
             <Text style={styles.rowLabel}>Role Type</Text>
             <Text style={styles.rowVal}>{user?.roleName || 'Agency Admin'}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Tenant Type</Text>
-            <Text style={styles.rowVal}>Client Organization (is_organization: 1)</Text>
-          </View>
         </View>
 
         <View style={styles.actionsCard}>
@@ -101,7 +98,7 @@ export const OrganizationProfileScreen: React.FC<OrganizationProfileScreenProps>
               style={[styles.actionRow, { borderBottomWidth: 0 }]}
               activeOpacity={0.7}
               onPress={() => {
-                Alert.alert('Sign Out', 'Are you sure you want to log out of your Agency Workspace?', [
+                Swal.alert('Sign Out', 'Are you sure you want to log out of your Agency Workspace?', [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Log Out', style: 'destructive', onPress: onLogout },
                 ]);
