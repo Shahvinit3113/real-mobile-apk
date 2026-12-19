@@ -15,6 +15,7 @@ export * from './screens/ContactsScreen';
 export * from './screens/TeamScreen';
 export * from './screens/OrganizationReportsScreen';
 export * from './screens/OrganizationNotificationsScreen';
+export * from './screens/CallHistoryScreen';
 export * from './screens/OrganizationSettingsScreen';
 export * from './screens/OrganizationMoreScreen';
 export * from './screens/OrganizationProfileScreen';

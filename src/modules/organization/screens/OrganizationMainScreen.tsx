@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, StyleSheet, StatusBar, BackHandler } from 'react-native';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { View, StyleSheet, StatusBar, BackHandler, TouchableOpacity, Text } from 'react-native';
 import { Swal } from '../../../components/common/SwalModal';
+import { Icon } from '../../../components/common/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { colors } from '../../../theme';
@@ -25,6 +26,10 @@ import { OrganizationProfileScreen } from './OrganizationProfileScreen';
 import { OrganizationUsersScreen } from './OrganizationUsersScreen';
 import { OrganizationRolesScreen } from './OrganizationRolesScreen';
 import { AgentGuideScreen } from './AgentGuideScreen';
+import { CallHistoryScreen } from './CallHistoryScreen';
+import { pushNotificationService, IPushNotificationPayload } from '../../notifications';
+import { visitService } from '../../visits/services/visit.service';
+import { followUpService } from '../../followups/services/followup.service';
 
 interface OrganizationMainScreenProps {}
 
@@ -33,6 +38,8 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
   const [activeTab, setActiveTab] = useState<string>('HOME');
   const [navHistory, setNavHistory] = useState<string[]>(['HOME']);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
+  const [foregroundBanner, setForegroundBanner] = useState<IPushNotificationPayload | null>(null);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Partition agency/organization menus (isOrganization === 1, filtered by user limit > 1)
   const { primaryMenus, moreMenus } = useMemo(() => {
@@ -80,6 +87,52 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
       return [...prev, tabCode];
     });
   }, []);
+
+  // Push Notification listeners + initial tap navigation + local reminder scheduling
+  useEffect(() => {
+    let mounted = true;
+
+    const handleNotificationTap = (payload?: IPushNotificationPayload | null) => {
+      if (!mounted || !payload) return;
+      const target = payload.targetTab || 'NOTIFICATIONS';
+      navigateTo(target);
+    };
+
+    void pushNotificationService.getInitialNotification().then(initial => {
+      if (initial) handleNotificationTap(initial);
+    });
+
+    const unsubscribe = pushNotificationService.subscribe({
+      onReceived: payload => {
+        if (!mounted) return;
+        setForegroundBanner(payload);
+        if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = setTimeout(() => {
+          if (mounted) setForegroundBanner(null);
+        }, 4500);
+      },
+      onOpened: payload => {
+        handleNotificationTap(payload);
+      },
+    });
+
+    // Schedule upcoming local reminders for site visits & follow-ups
+    void Promise.allSettled([
+      visitService.listVisits({ limit: 30 }),
+      followUpService.listFollowUps({ limit: 30 }),
+    ]).then(([visitsRes, followUpsRes]) => {
+      if (!mounted) return;
+      const visits = visitsRes.status === 'fulfilled' ? visitsRes.value?.data || [] : [];
+      const followUps = followUpsRes.status === 'fulfilled' ? followUpsRes.value?.data || [] : [];
+      void pushNotificationService.syncUpcomingReminders({ visits, followUps });
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    };
+  }, [navigateTo]);
 
   // Step back through navigation history stack
   const handleBack = useCallback((): boolean => {
@@ -131,6 +184,33 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
     >
       <StatusBar barStyle={isHome ? 'light-content' : 'dark-content'} />
 
+      {foregroundBanner && (
+        <TouchableOpacity
+          style={styles.pushBanner}
+          activeOpacity={0.9}
+          onPress={() => {
+            const target = foregroundBanner.targetTab || 'NOTIFICATIONS';
+            setForegroundBanner(null);
+            navigateTo(target);
+          }}
+        >
+          <View style={styles.pushBannerIcon}>
+            <Icon name="bell" size={16} color="#FFFFFF" />
+          </View>
+          <View style={styles.pushBannerTextWrap}>
+            <Text style={styles.pushBannerTitle} numberOfLines={1}>
+              {foregroundBanner.title || 'New Notification'}
+            </Text>
+            {foregroundBanner.body ? (
+              <Text style={styles.pushBannerBody} numberOfLines={1}>
+                {foregroundBanner.body}
+              </Text>
+            ) : null}
+          </View>
+          <Text style={styles.pushBannerCta}>View</Text>
+        </TouchableOpacity>
+      )}
+
       <View style={styles.contentContainer} key={`agency-content-${activeTab}`}>
         {activeTab === 'HOME' ? (
           <OrganizationHomeScreen
@@ -160,6 +240,8 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
           <OrganizationReportsScreen onBack={handleBack} />
         ) : activeTab === 'NOTIFICATIONS' ? (
           <OrganizationNotificationsScreen onBack={handleBack} onNavigateTab={navigateTo} />
+        ) : activeTab === 'CALL_HISTORY' ? (
+          <CallHistoryScreen user={user} onBack={handleBack} onNavigateTab={navigateTo} />
         ) : activeTab === 'SETTINGS' ? (
           <OrganizationSettingsScreen onBack={handleBack} />
         ) : activeTab === 'HOW_TO_USE' ? (
@@ -203,6 +285,7 @@ export const OrganizationMainScreen: React.FC<OrganizationMainScreenProps> = () 
             'ROLES',
             'REPORTS_ANALYTICS',
             'NOTIFICATIONS',
+            'CALL_HISTORY',
             'SETTINGS',
             'HOW_TO_USE',
           ].includes(activeTab)
@@ -230,5 +313,43 @@ const styles = StyleSheet.create({
   contentContainer: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+  pushBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0A1E34',
+    marginHorizontal: 12,
+    marginVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    gap: 10,
+    elevation: 4,
+  },
+  pushBannerIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#0D9488',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pushBannerTextWrap: {
+    flex: 1,
+  },
+  pushBannerTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pushBannerBody: {
+    color: '#CBD5E1',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  pushBannerCta: {
+    color: '#5EEAD4',
+    fontSize: 12,
+    fontWeight: '800',
   },
 });

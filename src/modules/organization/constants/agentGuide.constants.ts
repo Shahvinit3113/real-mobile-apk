@@ -416,6 +416,29 @@ export function buildAgentGuideData(
     });
   }
 
+  if (accessibleCodes.has('CALL_HISTORY')) {
+    const perms = getPermissionFlags('CALL_HISTORY', permissions);
+    steps.push({
+      id: 'call_history',
+      code: 'CALL_HISTORY',
+      title: 'Call History — Device Calls to CRM',
+      category: 'operations',
+      categoryLabel: 'MORE • PHONE & SIM',
+      icon: 'phone-log',
+      accentColor: '#0D9488',
+      summary:
+        'View live recent calls from the SIM card inserted in your Android phone and turn callers into CRM Leads or Contacts.',
+      steps: [
+        'Grant Phone & Call Log permissions to detect your inserted SIM card(s) and recent calls.',
+        'Switch between All SIMs, SIM 1, or SIM 2 and filter by Incoming, Outgoing, Missed, or CRM Matched.',
+        'Tap Call Back, WhatsApp, Log Call (for existing leads), or Save Lead to capture new inquiries.',
+      ],
+      tip: 'Carriers sometimes hide the SIM phone number on the chip — you can still filter calls by SIM 1 or SIM 2 directly.',
+      targetTab: 'CALL_HISTORY',
+      permissions: perms,
+    });
+  }
+
   if (accessibleCodes.has('NOTIFICATIONS')) {
     const perms = getPermissionFlags('NOTIFICATIONS', permissions);
     steps.push({

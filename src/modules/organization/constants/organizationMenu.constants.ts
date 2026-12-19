@@ -33,6 +33,17 @@ export const ORGANIZATION_TEAM_ROLES_MENU: IOrganizationMenuItem = {
   sortOrder: 8.2,
 };
 
+export const ORGANIZATION_CALL_HISTORY_MENU: IOrganizationMenuItem = {
+  code: 'CALL_HISTORY',
+  name: 'Call History',
+  subtitle: 'Recent phone calls from your inserted SIM card',
+  icon: 'phone-log',
+  route: '/call-history',
+  isMore: 1,
+  isOrganization: 1,
+  sortOrder: 5.5,
+};
+
 export const ORGANIZATION_HOW_TO_USE_MENU: IOrganizationMenuItem = {
   code: 'HOW_TO_USE',
   name: 'How to Use',
@@ -168,6 +179,7 @@ export const ORGANIZATION_MENU_METADATA: Record<string, { icon: string; subtitle
   ROLES: { icon: 'shield', subtitle: 'Configure role permission tiers for your team' },
   REPORTS_ANALYTICS: { icon: 'reports', subtitle: 'Agency performance and conversion insights' },
   NOTIFICATIONS: { icon: 'bell', subtitle: 'Manage client alerts and reminders' },
+  CALL_HISTORY: { icon: 'phone-log', subtitle: 'Recent phone calls from your inserted SIM card' },
   SETTINGS: { icon: 'settings', subtitle: 'Agency profile, RERA and commission rules' },
   HOW_TO_USE: { icon: 'guide', subtitle: 'Step-by-step workflow & screen guide for your access' },
 };
@@ -187,7 +199,7 @@ export function getPartitionedOrganizationMenus(
   const isMultiUserAllowed = allowedUserLimit > 1;
 
   if (!permissions || !Array.isArray(permissions) || permissions.length === 0) {
-    let defaultMore = [...ORGANIZATION_MORE_MENUS];
+    let defaultMore = [ORGANIZATION_CALL_HISTORY_MENU, ...ORGANIZATION_MORE_MENUS];
     if (isMultiUserAllowed) {
       const teamIdx = defaultMore.findIndex(m => m.code === 'TEAM_MANAGEMENT');
       if (teamIdx !== -1) {
@@ -264,6 +276,19 @@ export function getPartitionedOrganizationMenus(
     }
   } else {
     moreMenus = moreMenus.filter(m => m.code !== 'USERS' && m.code !== 'ROLES');
+  }
+
+  // Include SIM Call History unless explicitly disabled by role permissions
+  const callPerm = permissions.find(p => p.code === 'CALL_HISTORY');
+  const isCallPermExplicitlyDenied =
+    callPerm !== undefined &&
+    Number((callPerm as any).can_view ?? (callPerm as any).canView ?? 1) === 0;
+  if (
+    !isCallPermExplicitlyDenied &&
+    !primaryMenus.some(m => m.code === 'CALL_HISTORY') &&
+    !moreMenus.some(m => m.code === 'CALL_HISTORY')
+  ) {
+    moreMenus.unshift(ORGANIZATION_CALL_HISTORY_MENU);
   }
 
   // Always include "How to Use" guide menu for every tenant user

@@ -536,6 +536,20 @@ export const OrganizationHomeScreen: React.FC<OrganizationHomeScreenProps> = ({
             </TouchableOpacity>
           )}
 
+          {hasAccess('CALL_HISTORY') && (
+            <TouchableOpacity
+              style={styles.quickActionBtn}
+              activeOpacity={0.8}
+              onPress={() => onNavigateTab?.('CALL_HISTORY')}
+            >
+              <View style={[styles.quickActionIconWrap, { backgroundColor: '#F0FDFA' }]}>
+                <Icon name="phone-log" size={19} color="#0D9488" />
+              </View>
+              <Text style={styles.quickActionTitle}>Call History</Text>
+              <Text style={styles.quickActionSub}>Recent history</Text>
+            </TouchableOpacity>
+          )}
+
           {hasAccess('USERS') && (
             <TouchableOpacity
               style={styles.quickActionBtn}

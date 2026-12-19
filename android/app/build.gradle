@@ -79,7 +79,7 @@ android {
 
     namespace "com.mobile"
     defaultConfig {
-        applicationId "com.realestate.app"
+        applicationId "com.estate.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -116,4 +116,10 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // Firebase Cloud Messaging (BoM manages compatible versions)
+    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }
+
+apply plugin: "com.google.gms.google-services"

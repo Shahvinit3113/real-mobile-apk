@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import {
   ArrowLeft,
   ArrowRight,
+  Ban,
   BarChart3,
   Bell,
   BookOpen,
@@ -11,6 +12,7 @@ import {
   Building2,
   Calendar,
   CalendarCheck,
+  CardSim,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -34,18 +36,28 @@ import {
   Package,
   Pencil,
   Phone,
+  PhoneCall,
+  PhoneIncoming,
+  PhoneLog,
+  PhoneMissed,
+  PhoneOff,
+  PhoneOutgoing,
   Plus,
   RefreshCw,
   Search,
   Settings,
   Share2,
   Shield,
+  Signal,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Trash2,
   User,
   UserCheck,
+  UserPlus,
   Users,
+  Voicemail,
   X,
 } from 'lucide-react-native';
 
@@ -56,6 +68,7 @@ export type IconName =
   | 'organizations'
   | 'users'
   | 'user'
+  | 'user-plus'
   | 'leads'
   | 'calendar'
   | 'visits'
@@ -87,6 +100,17 @@ export type IconName =
   | 'pin'
   | 'location'
   | 'phone'
+  | 'phone-call'
+  | 'phone-incoming'
+  | 'phone-outgoing'
+  | 'phone-missed'
+  | 'phone-off'
+  | 'phone-log'
+  | 'sim'
+  | 'smartphone'
+  | 'signal'
+  | 'voicemail'
+  | 'ban'
   | 'shield'
   | 'roles'
   | 'security'
@@ -124,6 +148,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   users: Users,
   team: Users,
   user: User,
+  'user-plus': UserPlus,
   contacts: Contact,
   visits: CalendarCheck,
   calendar: Calendar,
@@ -153,6 +178,17 @@ const ICON_MAP: Record<string, LucideIcon> = {
   pin: MapPin,
   location: MapPin,
   phone: Phone,
+  'phone-call': PhoneCall,
+  'phone-incoming': PhoneIncoming,
+  'phone-outgoing': PhoneOutgoing,
+  'phone-missed': PhoneMissed,
+  'phone-off': PhoneOff,
+  'phone-log': PhoneLog,
+  sim: CardSim,
+  smartphone: Smartphone,
+  signal: Signal,
+  voicemail: Voicemail,
+  ban: Ban,
   shield: Shield,
   roles: Shield,
   security: Shield,

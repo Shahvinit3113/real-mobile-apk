@@ -1,6 +1,8 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, StyleSheet, StatusBar, BackHandler } from 'react-native';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { View, StyleSheet, StatusBar, BackHandler, TouchableOpacity, Text } from 'react-native';
 import { Swal } from '../../../components/common/SwalModal';
+import { Icon } from '../../../components/common/Icon';
+import { pushNotificationService, IPushNotificationPayload } from '../../notifications';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { colors } from '../../../theme';
@@ -24,6 +26,8 @@ export const AdminMainScreen: React.FC<AdminMainScreenProps> = () => {
   const { user, permissions, logout, refreshUserProfile } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('HOME');
   const [navHistory, setNavHistory] = useState<string[]>(['HOME']);
+  const [foregroundBanner, setForegroundBanner] = useState<IPushNotificationPayload | null>(null);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Partition platform admin menus (isOrganization === 0)
   const { primaryMenus, moreMenus } = useMemo(() => {
@@ -40,6 +44,50 @@ export const AdminMainScreen: React.FC<AdminMainScreenProps> = () => {
       return [...prev, tabCode];
     });
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const validAdminTabs = new Set([
+      'HOME',
+      'ORGANIZATIONS',
+      'USERS',
+      'PLANS',
+      'ROLES',
+      'ITEMS',
+      'REPORTS_ANALYTICS',
+      'SETTINGS',
+      'PROFILE',
+    ]);
+
+    const handleOpen = (payload?: IPushNotificationPayload | null) => {
+      if (!mounted || !payload?.targetTab) return;
+      if (validAdminTabs.has(payload.targetTab)) {
+        navigateTo(payload.targetTab);
+      }
+    };
+
+    void pushNotificationService.getInitialNotification().then(initial => {
+      if (initial) handleOpen(initial);
+    });
+
+    const unsubscribe = pushNotificationService.subscribe({
+      onReceived: payload => {
+        if (!mounted) return;
+        setForegroundBanner(payload);
+        if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = setTimeout(() => {
+          if (mounted) setForegroundBanner(null);
+        }, 4500);
+      },
+      onOpened: handleOpen,
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    };
+  }, [navigateTo]);
 
   // Step back through navigation history stack
   const handleBack = useCallback((): boolean => {
@@ -90,6 +138,26 @@ export const AdminMainScreen: React.FC<AdminMainScreenProps> = () => {
       edges={['top']}
     >
       <StatusBar barStyle={isHome ? 'light-content' : 'dark-content'} />
+
+      {foregroundBanner && (
+        <TouchableOpacity
+          style={styles.pushBanner}
+          activeOpacity={0.9}
+          onPress={() => setForegroundBanner(null)}
+        >
+          <Icon name="bell" size={16} color="#5EEAD4" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pushBannerTitle} numberOfLines={1}>
+              {foregroundBanner.title || 'New Notification'}
+            </Text>
+            {foregroundBanner.body ? (
+              <Text style={styles.pushBannerBody} numberOfLines={1}>
+                {foregroundBanner.body}
+              </Text>
+            ) : null}
+          </View>
+        </TouchableOpacity>
+      )}
 
       <View style={styles.contentContainer} key={`admin-content-${activeTab}`}>
         {activeTab === 'HOME' ? (
@@ -153,5 +221,28 @@ const styles = StyleSheet.create({
   contentContainer: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+  pushBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F172A',
+    marginHorizontal: 12,
+    marginVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  pushBannerTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pushBannerBody: {
+    color: '#CBD5E1',
+    fontSize: 11,
+    marginTop: 1,
   },
 });

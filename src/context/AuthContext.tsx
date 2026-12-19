@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { AppState } from 'react-native';
 import { IUserSafe, IMenuPermissionItem } from '../modules/auth/interfaces/auth.interface';
 import { LoginDto } from '../modules/auth/dto/auth.dto';
 import { authService } from '../modules/auth/services/auth.service';
 import { storageService } from '../services/storage/storage.service';
 import { AUTH_STORAGE_KEYS } from '../modules/auth/constants/auth.constants';
 import { apiClient } from '../services/api/apiClient';
+import { pushNotificationService } from '../modules/notifications';
 
 interface AuthContextType {
   user: IUserSafe | null;
@@ -72,6 +74,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = useCallback(async () => {
     setIsLoading(true);
     try {
+      await pushNotificationService.unregisterOnLogout().catch(() => {});
       const refreshToken = await storageService.getItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
       await authService.logout(refreshToken || undefined).catch(() => {});
     } finally {
@@ -85,6 +88,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(false);
     }
   }, []);
+
+  // Initialize Firebase Cloud Messaging token registration when user session is active
+  // and re-sync when app returns to foreground (mirrors Solar Crm Ind behavior)
+  useEffect(() => {
+    if (!user?.uid || !accessToken) return;
+
+    void pushNotificationService.initializeForUser(user.tenantUid).catch(() => {});
+
+    const sub = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') {
+        void pushNotificationService.syncTokenWithBackend().catch(() => {});
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, [user?.uid, user?.tenantUid, accessToken]);
 
   // Listen for session expiry / unauthorized events from apiClient
   useEffect(() => {

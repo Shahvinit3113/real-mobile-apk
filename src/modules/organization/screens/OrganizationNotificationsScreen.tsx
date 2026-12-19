@@ -12,6 +12,7 @@ import {
   Linking,
   BackHandler,
   Platform,
+  Share,
 } from 'react-native';
 import { Swal } from '../../../components/common/SwalModal';
 import { Icon } from '../../../components/common/Icon';
@@ -20,12 +21,14 @@ import { colors, spacing, typography } from '../../../theme';
 import { visitService } from '../../visits/services/visit.service';
 import { followUpService } from '../../followups/services/followup.service';
 import { leadService } from '../../leads/services/lead.service';
+import { pushNotificationService } from '../../notifications';
 
 export type NotificationCategory = 'all' | 'unread' | 'visits' | 'followups' | 'leads' | 'system';
 export type NotificationPriority = 'high' | 'medium' | 'low';
 
 export interface INotificationItem {
   id: string;
+  serverUid?: string;
   title: string;
   desc: string;
   time: string;
@@ -64,6 +67,30 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [activeCategory, setActiveCategory] = useState<NotificationCategory>('all');
   const [search, setSearch] = useState<string>('');
+  const [pushEnabled, setPushEnabled] = useState<boolean>(true);
+  const [batteryIgnored, setBatteryIgnored] = useState<boolean>(true);
+  const [fcmToken, setFcmToken] = useState<string | null>(() =>
+    pushNotificationService.getCachedToken()
+  );
+  const [isTestingPush, setIsTestingPush] = useState<boolean>(false);
+
+  const refreshPushStatus = useCallback(async () => {
+    const [enabled, bgOk, token] = await Promise.all([
+      pushNotificationService.areNotificationsEnabled(),
+      pushNotificationService.isBatteryOptimizationIgnored(),
+      pushNotificationService.getFcmToken(),
+    ]);
+    setPushEnabled(enabled);
+    setBatteryIgnored(bgOk);
+    if (token) {
+      setFcmToken(token);
+      void pushNotificationService.syncTokenWithBackend();
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPushStatus();
+  }, [refreshPushStatus]);
 
   // Hardware back / gesture listener
   useEffect(() => {
@@ -84,14 +111,56 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
       if (showRefreshing) setIsRefreshing(true);
       else setIsLoading(true);
 
-      const [visitsRes, followUpsRes, leadsRes] = await Promise.allSettled([
+      const [visitsRes, followUpsRes, leadsRes, serverRes] = await Promise.allSettled([
         visitService.listVisits({ limit: 40 }),
         followUpService.listFollowUps({ limit: 40 }),
         leadService.listLeads({ limit: 40 }),
+        pushNotificationService.fetchServerNotifications(),
       ]);
 
       const items: INotificationItem[] = [];
       const now = Date.now();
+
+      // 0. Server-persisted Push Notifications
+      if (serverRes.status === 'fulfilled' && Array.isArray(serverRes.value)) {
+        for (const s of serverRes.value) {
+          const cat =
+            s.category === 'visits' || s.category === 'followups' || s.category === 'leads'
+              ? s.category
+              : 'system';
+          const createdMs = new Date(s.createdAt).getTime() || now;
+          items.push({
+            id: `srv-${s.uid}`,
+            serverUid: s.uid,
+            title: s.title,
+            desc: s.body,
+            time: new Date(createdMs).toLocaleString('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              hour: 'numeric',
+              minute: '2-digit',
+            }),
+            category: cat,
+            priority: s.priority || 'medium',
+            isRead: Boolean(s.isRead),
+            leadUid: s.entityUid || undefined,
+            targetTab: (s.targetTab as any) || undefined,
+            actionLabel: s.targetTab ? 'Open' : undefined,
+            createdAt: createdMs,
+          });
+        }
+      }
+
+      const visitsForReminders =
+        visitsRes.status === 'fulfilled' && visitsRes.value?.data ? visitsRes.value.data : [];
+      const followUpsForReminders =
+        followUpsRes.status === 'fulfilled' && followUpsRes.value?.data
+          ? followUpsRes.value.data
+          : [];
+      void pushNotificationService.syncUpcomingReminders({
+        visits: visitsForReminders,
+        followUps: followUpsForReminders,
+      });
 
       // 1. Process Visits
       if (visitsRes.status === 'fulfilled' && visitsRes.value?.data) {
@@ -225,16 +294,25 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
 
   // Read / Unread handlers
   const handleToggleRead = (id: string) => {
+    const target = notifications.find(n => n.id === id);
+    if (target?.serverUid && !target.isRead) {
+      void pushNotificationService.markServerNotificationRead(target.serverUid);
+    }
     setNotifications(prev =>
       prev.map(item => (item.id === id ? { ...item, isRead: !item.isRead } : item))
     );
   };
 
   const handleMarkAllRead = () => {
+    void pushNotificationService.markAllServerNotificationsRead();
     setNotifications(prev => prev.map(item => ({ ...item, isRead: true })));
   };
 
   const handleDeleteNotification = (id: string) => {
+    const target = notifications.find(n => n.id === id);
+    if (target?.serverUid) {
+      void pushNotificationService.deleteServerNotification(target.serverUid);
+    }
     setNotifications(prev => prev.filter(item => item.id !== id));
   };
 
@@ -280,12 +358,108 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
 
   const handleAction = (item: INotificationItem) => {
     // Mark as read
+    if (item.serverUid && !item.isRead) {
+      void pushNotificationService.markServerNotificationRead(item.serverUid);
+    }
     setNotifications(prev =>
       prev.map(n => (n.id === item.id ? { ...n, isRead: true } : n))
     );
     if (item.targetTab && onNavigateTab) {
       onNavigateTab(item.targetTab);
     }
+  };
+
+  const handleEnablePush = async () => {
+    const status = await pushNotificationService.requestPermission();
+    await refreshPushStatus();
+    if (status === 'never_ask_again') {
+      Swal.alert(
+        'Enable Notifications',
+        'Notifications are blocked in Android Settings. Open App Settings to enable them.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ]
+      );
+      return;
+    }
+    const token = await pushNotificationService.getFcmToken();
+    if (token) {
+      setFcmToken(token);
+      await pushNotificationService.registerTokenWithBackend(token);
+    }
+  };
+
+  const handleSendTestAlert = async () => {
+    try {
+      setIsTestingPush(true);
+      const result = await pushNotificationService.sendTestPush();
+      if (result.fcmConfigured && result.pushSent) {
+        Swal.success(
+          'Push Dispatched',
+          'A high-priority test push was sent via Firebase Cloud Messaging.'
+        );
+      } else if (result.fcmConfigured && !result.pushSent) {
+        Swal.alert(
+          'FCM Not Delivered',
+          result.backendError
+            ? `Firebase error: ${result.backendError}. Displayed a local notification test instead.`
+            : 'Firebase is configured on the server, but no active token received the push (check database migration 016). A local notification test was displayed instead.'
+        );
+      } else if (result.shownLocally) {
+        Swal.success(
+          'Local Notification Shown',
+          result.deliveredToBackend
+            ? 'Displayed locally. Configure FIREBASE_SERVICE_ACCOUNT_JSON on the backend so FCM arrives when the app is closed.'
+            : `Displayed locally (${result.backendError || 'server unreachable'}). Deploy updated backend with FIREBASE_SERVICE_ACCOUNT_JSON for background FCM.`
+        );
+      } else {
+        Swal.alert(
+          'Notifications Disabled',
+          'Please allow notification permission on this Android device first.'
+        );
+      }
+      void fetchNotifications(true);
+    } finally {
+      setIsTestingPush(false);
+    }
+  };
+
+  const handleOpenBatterySettings = () => {
+    Swal.alert(
+      'Background Notification Delivery',
+      'Battery optimization on some phones (like OnePlus OxygenOS) can freeze background apps. Set Battery usage to Unrestricted / Don’t optimize for reliable closed-app notifications.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Open Settings',
+          onPress: () => {
+            void pushNotificationService.openBatteryOptimizationSettings();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleShareToken = async () => {
+    const token = fcmToken || (await pushNotificationService.getFcmToken());
+    if (!token) {
+      Swal.alert(
+        'FCM Token Unavailable',
+        'Ensure Google Play Services is active and this Android build includes google-services.json.'
+      );
+      return;
+    }
+    setFcmToken(token);
+    Swal.alert('Device FCM Token', token, [
+      { text: 'Close', style: 'cancel' },
+      {
+        text: 'Share / Copy',
+        onPress: () => {
+          void Share.share({ message: token });
+        },
+      },
+    ]);
   };
 
   // Filtered Notifications based on category and search query
@@ -396,6 +570,66 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
             )}
           </View>
         </View>
+
+        {/* Push Status & Test Bar */}
+        {pushNotificationService.isSupported() && (
+          <View style={styles.pushStatusBar}>
+            <View style={styles.pushStatusLeft}>
+              <View
+                style={[
+                  styles.pushStatusDot,
+                  { backgroundColor: pushEnabled ? '#10B981' : '#F59E0B' },
+                ]}
+              />
+              <Text style={styles.pushStatusText} numberOfLines={1}>
+                {pushEnabled
+                  ? fcmToken
+                    ? 'Push & Reminders Active'
+                    : 'Notifications Allowed (Syncing token...)'
+                  : 'Push Notifications Disabled'}
+              </Text>
+            </View>
+            <View style={styles.pushStatusActions}>
+              {!pushEnabled && (
+                <TouchableOpacity
+                  style={styles.pushMiniBtn}
+                  onPress={handleEnablePush}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.pushMiniBtnText}>Enable</Text>
+                </TouchableOpacity>
+              )}
+              {!batteryIgnored && (
+                <TouchableOpacity
+                  style={styles.pushMiniBtnWarn}
+                  onPress={handleOpenBatterySettings}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.pushMiniBtnWarnText}>Bg Battery</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={styles.pushMiniBtn}
+                onPress={handleSendTestAlert}
+                disabled={isTestingPush}
+                activeOpacity={0.75}
+              >
+                {isTestingPush ? (
+                  <ActivityIndicator size="small" color="#0D9488" />
+                ) : (
+                  <Text style={styles.pushMiniBtnText}>Test</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.pushMiniBtnMuted}
+                onPress={handleShareToken}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.pushMiniBtnMutedText}>FCM</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/* ════════════════════════════════════════════════════════════════════
             2. SEARCH BAR
@@ -703,6 +937,81 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
     paddingHorizontal: 8,
+  },
+  pushStatusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 8,
+  },
+  pushStatusLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 6,
+  },
+  pushStatusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  pushStatusText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#334155',
+    flex: 1,
+  },
+  pushStatusActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pushMiniBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+  },
+  pushMiniBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0D9488',
+  },
+  pushMiniBtnWarn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  pushMiniBtnWarnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  pushMiniBtnMuted: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  pushMiniBtnMutedText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
   },
   searchRow: {
     paddingHorizontal: 16,

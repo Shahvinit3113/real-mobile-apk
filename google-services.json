@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "799385286693",
+    "project_id": "realnotification-89fd6",
+    "storage_bucket": "realnotification-89fd6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:799385286693:android:5c484d866456e6055d27cc",
+        "android_client_info": {
+          "package_name": "com.estate.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCM7pwIB6Yq-c1yHYllWF-_e1LgO9VbtyQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

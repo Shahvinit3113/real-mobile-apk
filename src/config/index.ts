@@ -69,4 +69,10 @@ export const ENDPOINTS = {
   SETTINGS: {
     BASE: '/settings',
   },
+  NOTIFICATIONS: {
+    BASE: '/notifications',
+    DEVICE_TOKEN: '/notifications/device-token',
+    READ_ALL: '/notifications/read-all',
+    TEST_PUSH: '/notifications/test-push',
+  },
 };
