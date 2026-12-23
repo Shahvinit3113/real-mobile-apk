@@ -29,7 +29,7 @@ describe('startupPermissions.service', () => {
     expect(perms).toContain('android.permission.POST_NOTIFICATIONS');
   });
 
-  test('requests all ungranted runtime permissions on first launch and prompts battery opt once', async () => {
+  test('requests ungranted runtime permissions on first launch without prompting battery optimization', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     Object.defineProperty(Platform, 'Version', { value: 31, configurable: true });
 
@@ -39,13 +39,8 @@ describe('startupPermissions.service', () => {
       .mockResolvedValue({} as any);
     const swalSpy = jest.spyOn(Swal, 'alert').mockImplementation(() => {});
 
-    const markPrompted = jest.fn().mockResolvedValue(true);
     NativeModules.PushNotificationModule = {
       areNotificationsEnabled: jest.fn().mockResolvedValue(true),
-      isBatteryOptimizationIgnored: jest.fn().mockResolvedValue(false),
-      hasPromptedBatteryOptimization: jest.fn().mockResolvedValue(false),
-      markPromptedBatteryOptimization: markPrompted,
-      openBatteryOptimizationSettings: jest.fn().mockResolvedValue(true),
       getFcmToken: jest.fn().mockResolvedValue('fcm-token-startup'),
       deleteFcmToken: jest.fn(),
       subscribeToTopic: jest.fn(),
@@ -64,9 +59,32 @@ describe('startupPermissions.service', () => {
       PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
       PermissionsAndroid.PERMISSIONS.READ_PHONE_NUMBERS,
     ]);
-    expect(markPrompted).toHaveBeenCalledTimes(1);
+    expect(swalSpy).not.toHaveBeenCalled();
+  });
+
+  test('prompts to enable app notifications when notifications are disabled in system settings', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    Object.defineProperty(Platform, 'Version', { value: 33, configurable: true });
+
+    jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
+    const swalSpy = jest.spyOn(Swal, 'alert').mockImplementation(() => {});
+
+    NativeModules.PushNotificationModule = {
+      areNotificationsEnabled: jest.fn().mockResolvedValue(false),
+      getFcmToken: jest.fn().mockResolvedValue('fcm-token-startup'),
+      deleteFcmToken: jest.fn(),
+      subscribeToTopic: jest.fn(),
+      unsubscribeFromTopic: jest.fn(),
+      getInitialNotification: jest.fn(),
+      showLocalNotification: jest.fn(),
+      scheduleReminder: jest.fn(),
+      cancelReminder: jest.fn(),
+    };
+
+    await requestAllStartupPermissions();
+
     expect(swalSpy).toHaveBeenCalledWith(
-      'Allow Background Notifications',
+      'Enable App Notifications',
       expect.any(String),
       expect.any(Array)
     );

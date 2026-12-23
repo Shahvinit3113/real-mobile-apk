@@ -7,8 +7,10 @@ import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.mobile.calllog.SimCallLogPackage
+import com.mobile.media.MediaPickerPackage
 import com.mobile.notifications.NotificationHelper
 import com.mobile.notifications.PushNotificationPackage
+import com.mobile.share.PropertySharePackage
 
 class MainApplication : Application(), ReactApplication {
 
@@ -21,6 +23,8 @@ class MainApplication : Application(), ReactApplication {
           // add(MyReactNativePackage())
           add(SimCallLogPackage())
           add(PushNotificationPackage())
+          add(MediaPickerPackage())
+          add(PropertySharePackage())
         },
     )
   }

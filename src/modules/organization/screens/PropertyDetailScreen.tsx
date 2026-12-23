@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   ScrollView,
@@ -15,6 +16,8 @@ import {
 import { Swal } from '../../../components/common/SwalModal';
 import { IPropertyItem } from '../../properties/interfaces/property.interface';
 import { Icon } from '../../../components/common/Icon';
+import { resolveApiFileUrl } from '../../../config';
+import { sharePropertyListing } from '../../../utils/propertyShare';
 
 interface PropertyDetailScreenProps {
   property: IPropertyItem;
@@ -48,7 +51,38 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
   onDelete,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
   const [activeTab, setActiveTab] = useState<PropertyTab>('specs');
+  const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
+
+  const galleryUrls = useMemo(() => {
+    const urls: string[] = [];
+    const pushUrl = (raw?: string | null) => {
+      const resolved = resolveApiFileUrl(raw);
+      if (resolved && !urls.includes(resolved)) {
+        urls.push(resolved);
+      }
+    };
+    pushUrl(property.coverImageUrl);
+    if (Array.isArray(property.images)) {
+      property.images.forEach(img => pushUrl(typeof img === 'string' ? img : img?.url));
+    }
+    return urls;
+  }, [property.coverImageUrl, property.images]);
+
+  useEffect(() => {
+    setSelectedPhotoIdx(0);
+  }, [property.uid]);
+
+  useEffect(() => {
+    galleryUrls.slice(0, 5).forEach(url => {
+      if (url && /^https?:\/\//i.test(url)) {
+        Image.prefetch(url).catch(() => {});
+      }
+    });
+  }, [galleryUrls]);
+
+  const activeCoverUrl = galleryUrls[selectedPhotoIdx] || galleryUrls[0] || '';
 
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -106,6 +140,40 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
     Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
   };
 
+  // Share property (up to 5 photos + formatted details, excluding owner details)
+  const handleShareProperty = async () => {
+    if (isSharing) return;
+    try {
+      setIsSharing(true);
+      await sharePropertyListing(property, galleryUrls);
+    } catch (err: any) {
+      if (err?.code === 'E_SHARE_IMAGES_UNAVAILABLE') {
+        Swal.alert(
+          'Property Images Unavailable',
+          `${err?.message || 'Could not load property images for sharing.'}\n\nShare property text details without photos?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Share Text Only',
+              onPress: () => {
+                sharePropertyListing(property, []).catch(fallbackErr => {
+                  Swal.alert(
+                    'Share Failed',
+                    fallbackErr?.message || 'Unable to share property right now.'
+                  );
+                });
+              },
+            },
+          ]
+        );
+        return;
+      }
+      Swal.alert('Share Failed', err?.message || 'Unable to share property right now.');
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   // ── Parallax & Header Animations ──
   const coverTranslateY = scrollY.interpolate({
     inputRange: [-COVER_HEIGHT, 0, COVER_HEIGHT],
@@ -146,6 +214,21 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
         </View>
 
         <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            onPress={() => void handleShareProperty()}
+            style={styles.headerCircleBtn}
+            activeOpacity={0.7}
+            disabled={isSharing}
+            accessibilityRole="button"
+            accessibilityLabel="Share property"
+          >
+            {isSharing ? (
+              <ActivityIndicator size="small" color="#0D9488" />
+            ) : (
+              <Icon name="share" size={18} color="#0D9488" />
+            )}
+          </TouchableOpacity>
+
           <TouchableOpacity
             onPress={() => setIsMenuOpen(prev => !prev)}
             style={styles.headerCircleBtn}
@@ -209,9 +292,9 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
           ]}
           pointerEvents="none"
         >
-          {property.coverImageUrl ? (
+          {activeCoverUrl ? (
             <Image
-              source={{ uri: property.coverImageUrl }}
+              source={{ uri: activeCoverUrl }}
               style={styles.coverImage}
               resizeMode="cover"
             />
@@ -226,7 +309,7 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
             </View>
           )}
           {/* Soft gradient overlay for high contrast on real photos only */}
-          {property.coverImageUrl ? <View style={styles.coverGradientOverlay} /> : null}
+          {activeCoverUrl ? <View style={styles.coverGradientOverlay} /> : null}
         </Animated.View>
 
         {/* Single Unified Scroll Area */}
@@ -240,41 +323,49 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
             { useNativeDriver: true }
           )}
         >
-        {/* Spacer that covers the image area with floating status badges */}
+        {/* Spacer that covers the image area with top photo counter & centered carousel controls */}
         <View style={styles.coverSpacer}>
-          <View style={styles.floatingBadgesRow}>
-            {property.propertyCode ? (
-              <View style={styles.codeBadge}>
-                <Text style={styles.codeBadgeText}>{property.propertyCode}</Text>
-              </View>
-            ) : null}
-
-            <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
-              <Text style={[styles.statusBadgeText, { color: statusStyle.text }]}>
-                {(property.status || 'available').replace('_', ' ').toUpperCase()}
-              </Text>
-            </View>
-
-            <View style={styles.listingTypeBadge}>
-              <Text style={styles.listingTypeBadgeText}>
-                {(property.listingType || 'sale').toUpperCase()}
-              </Text>
-            </View>
-
-            {property.propertySubType ? (
-              <View style={styles.subTypeBadge}>
-                <Text style={styles.subTypeBadgeText}>
-                  {property.propertySubType.toUpperCase()}
+          {galleryUrls.length > 1 ? (
+            <View style={styles.coverTopRow}>
+              <View style={styles.photoCounterBadge}>
+                <Text style={styles.photoCounterBadgeText}>
+                  {selectedPhotoIdx + 1} / {galleryUrls.length}
                 </Text>
               </View>
-            ) : null}
+            </View>
+          ) : null}
 
-            {property.isFeatured ? (
-              <View style={styles.featuredBadge}>
-                <Text style={styles.featuredBadgeText}>FEATURED</Text>
-              </View>
-            ) : null}
-          </View>
+          {galleryUrls.length > 1 ? (
+            <View style={styles.carouselControlsRow}>
+              <TouchableOpacity
+                style={styles.carouselArrowBtn}
+                activeOpacity={0.8}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Previous photo"
+                onPress={() =>
+                  setSelectedPhotoIdx(
+                    prev => (prev - 1 + galleryUrls.length) % galleryUrls.length
+                  )
+                }
+              >
+                <Icon name="chevron-left" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.carouselArrowBtn}
+                activeOpacity={0.8}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Next photo"
+                onPress={() =>
+                  setSelectedPhotoIdx(prev => (prev + 1) % galleryUrls.length)
+                }
+              >
+                <Icon name="chevron-right" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
         {/* Details Sheet: slides smoothly over the sinking cover image */}
@@ -291,6 +382,40 @@ export const PropertyDetailScreen: React.FC<PropertyDetailScreenProps> = ({
                 {property.state ? `, ${property.state}` : ''}
                 {property.pincode ? ` - ${property.pincode}` : ''}
               </Text>
+            </View>
+
+            <View style={styles.propertyBadgesRow}>
+              {property.propertyCode ? (
+                <View style={styles.codeBadge}>
+                  <Text style={styles.codeBadgeText}>{property.propertyCode}</Text>
+                </View>
+              ) : null}
+
+              <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
+                <Text style={[styles.statusBadgeText, { color: statusStyle.text }]}>
+                  {(property.status || 'available').replace('_', ' ').toUpperCase()}
+                </Text>
+              </View>
+
+              <View style={styles.listingTypeBadge}>
+                <Text style={styles.listingTypeBadgeText}>
+                  {(property.listingType || 'sale').toUpperCase()}
+                </Text>
+              </View>
+
+              {property.propertySubType ? (
+                <View style={styles.subTypeBadge}>
+                  <Text style={styles.subTypeBadgeText}>
+                    {property.propertySubType.toUpperCase()}
+                  </Text>
+                </View>
+              ) : null}
+
+              {property.isFeatured ? (
+                <View style={styles.featuredBadge}>
+                  <Text style={styles.featuredBadgeText}>FEATURED</Text>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.priceContainer}>
@@ -737,6 +862,7 @@ const styles = StyleSheet.create({
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
 
   /* ── Scroll Area Below Fixed Header ── */
@@ -842,15 +968,37 @@ const styles = StyleSheet.create({
   },
   coverSpacer: {
     height: COVER_HEIGHT - 32,
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 14,
+    position: 'relative',
   },
-  floatingBadgesRow: {
+  coverTopRow: {
+    position: 'absolute',
+    top: 12,
+    right: 16,
+    zIndex: 26,
+  },
+  carouselControlsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    zIndex: 25,
+  },
+  carouselArrowBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  propertyBadgesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    zIndex: 20,
+    marginBottom: 12,
   },
   codeBadge: {
     backgroundColor: '#0F172A',
@@ -875,15 +1023,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   listingTypeBadge: {
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
+    borderColor: '#CBD5E1',
   },
   listingTypeBadgeText: {
-    color: '#FFFFFF',
+    color: '#334155',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.4,
@@ -913,6 +1061,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.4,
+  },
+  photoCounterBadge: {
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  photoCounterBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
   },
 
   /* ── 4. Sliding Sheet Container ── */
@@ -951,7 +1112,7 @@ const styles = StyleSheet.create({
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 10,
   },
   locationText: {
     fontSize: 13,

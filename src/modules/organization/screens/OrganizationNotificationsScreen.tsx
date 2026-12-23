@@ -68,20 +68,17 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
   const [activeCategory, setActiveCategory] = useState<NotificationCategory>('all');
   const [search, setSearch] = useState<string>('');
   const [pushEnabled, setPushEnabled] = useState<boolean>(true);
-  const [batteryIgnored, setBatteryIgnored] = useState<boolean>(true);
   const [fcmToken, setFcmToken] = useState<string | null>(() =>
     pushNotificationService.getCachedToken()
   );
   const [isTestingPush, setIsTestingPush] = useState<boolean>(false);
 
   const refreshPushStatus = useCallback(async () => {
-    const [enabled, bgOk, token] = await Promise.all([
+    const [enabled, token] = await Promise.all([
       pushNotificationService.areNotificationsEnabled(),
-      pushNotificationService.isBatteryOptimizationIgnored(),
       pushNotificationService.getFcmToken(),
     ]);
     setPushEnabled(enabled);
-    setBatteryIgnored(bgOk);
     if (token) {
       setFcmToken(token);
       void pushNotificationService.syncTokenWithBackend();
@@ -425,22 +422,6 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
     }
   };
 
-  const handleOpenBatterySettings = () => {
-    Swal.alert(
-      'Background Notification Delivery',
-      'Battery optimization on some phones (like OnePlus OxygenOS) can freeze background apps. Set Battery usage to Unrestricted / Don’t optimize for reliable closed-app notifications.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Open Settings',
-          onPress: () => {
-            void pushNotificationService.openBatteryOptimizationSettings();
-          },
-        },
-      ]
-    );
-  };
-
   const handleShareToken = async () => {
     const token = fcmToken || (await pushNotificationService.getFcmToken());
     if (!token) {
@@ -597,15 +578,6 @@ export const OrganizationNotificationsScreen: React.FC<OrganizationNotifications
                   activeOpacity={0.75}
                 >
                   <Text style={styles.pushMiniBtnText}>Enable</Text>
-                </TouchableOpacity>
-              )}
-              {!batteryIgnored && (
-                <TouchableOpacity
-                  style={styles.pushMiniBtnWarn}
-                  onPress={handleOpenBatterySettings}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.pushMiniBtnWarnText}>Bg Battery</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
@@ -986,19 +958,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#0D9488',
-  },
-  pushMiniBtnWarn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  pushMiniBtnWarnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#B45309',
   },
   pushMiniBtnMuted: {
     paddingHorizontal: 8,

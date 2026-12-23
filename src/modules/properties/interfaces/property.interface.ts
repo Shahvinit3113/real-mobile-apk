@@ -1,3 +1,5 @@
+import { PickedUploadFile } from '../../../utils/mediaPicker';
+
 export interface IPropertyItem {
   uid: string;
   tenantUid: string;
@@ -106,6 +108,9 @@ export interface ICreatePropertyPayload {
   amenities?: string[];
   parkingSpaces?: number;
   coverImageUrl?: string;
+  images?: Array<{ url: string; caption?: string; sortOrder?: number }>;
+  existingImages?: string[];
+  newImages?: PickedUploadFile[];
   ownerName?: string;
   ownerPhone?: string;
   ownerEmail?: string;

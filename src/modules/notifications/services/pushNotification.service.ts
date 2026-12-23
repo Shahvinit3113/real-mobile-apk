@@ -18,10 +18,6 @@ import {
 interface NativePushNotificationModule {
   getDeviceName?(): Promise<string>;
   areNotificationsEnabled(): Promise<boolean>;
-  isBatteryOptimizationIgnored?(): Promise<boolean>;
-  hasPromptedBatteryOptimization?(): Promise<boolean>;
-  markPromptedBatteryOptimization?(): Promise<boolean>;
-  openBatteryOptimizationSettings?(): Promise<boolean>;
   getFcmToken(): Promise<string>;
   deleteFcmToken(): Promise<boolean>;
   subscribeToTopic(topic: string): Promise<boolean>;
@@ -122,42 +118,6 @@ class PushNotificationService {
     } catch {
       return false;
     }
-  }
-
-  async isBatteryOptimizationIgnored(): Promise<boolean> {
-    const mod = getNativePushModule();
-    if (Platform.OS !== 'android' || !mod || !mod.isBatteryOptimizationIgnored) return true;
-    try {
-      return await mod.isBatteryOptimizationIgnored();
-    } catch {
-      return true;
-    }
-  }
-
-  async openBatteryOptimizationSettings(): Promise<boolean> {
-    const mod = getNativePushModule();
-    if (Platform.OS !== 'android' || !mod || !mod.openBatteryOptimizationSettings) return false;
-    try {
-      return await mod.openBatteryOptimizationSettings();
-    } catch {
-      return false;
-    }
-  }
-
-  async hasPromptedBatteryOptimization(): Promise<boolean> {
-    const mod = getNativePushModule();
-    if (Platform.OS !== 'android' || !mod || !mod.hasPromptedBatteryOptimization) return true;
-    try {
-      return await mod.hasPromptedBatteryOptimization();
-    } catch {
-      return true;
-    }
-  }
-
-  async markPromptedBatteryOptimization(): Promise<void> {
-    const mod = getNativePushModule();
-    if (Platform.OS !== 'android' || !mod || !mod.markPromptedBatteryOptimization) return;
-    await mod.markPromptedBatteryOptimization().catch(() => {});
   }
 
   async requestPermission(): Promise<'granted' | 'denied' | 'never_ask_again' | 'unsupported'> {

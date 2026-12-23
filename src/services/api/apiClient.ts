@@ -97,8 +97,9 @@ class ApiClient {
     const maxRetries = retries ?? (method === 'GET' ? 2 : 0);
     const effectiveCacheTtl = cacheTtlMs ?? this.getDefaultCacheTtl(endpoint, method);
 
+    const isFormData = typeof FormData !== 'undefined' && rest.body instanceof FormData;
     const requestHeaders: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
       ...(headers as Record<string, string>),
     };
@@ -267,26 +268,29 @@ class ApiClient {
   }
 
   post<T>(endpoint: string, body?: any, options?: RequestOptions) {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     return this.request<T>(endpoint, {
       ...options,
       method: 'POST',
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
     });
   }
 
   put<T>(endpoint: string, body?: any, options?: RequestOptions) {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     return this.request<T>(endpoint, {
       ...options,
       method: 'PUT',
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
     });
   }
 
   patch<T>(endpoint: string, body?: any, options?: RequestOptions) {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     return this.request<T>(endpoint, {
       ...options,
       method: 'PATCH',
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
     });
   }
 

@@ -29,8 +29,7 @@ export function getStartupAndroidPermissions(): Permission[] {
 let startupPermissionsPromise: Promise<void> | null = null;
 
 /**
- * Requests all ungranted runtime permissions on first app launch and, once per install,
- * guides the user to allow unrestricted background battery usage if needed for FCM delivery.
+ * Requests all ungranted runtime permissions on first app launch and warms up FCM notifications.
  */
 export async function requestAllStartupPermissions(): Promise<void> {
   if (Platform.OS !== 'android') return;
@@ -59,38 +58,15 @@ export async function requestAllStartupPermissions(): Promise<void> {
       // Warm up FCM token right on first launch so notifications are ready as soon as user signs in
       await pushNotificationService.getFcmToken().catch(() => null);
 
-      const [notifEnabled, bgIgnored, alreadyPromptedBg] = await Promise.all([
-        pushNotificationService.areNotificationsEnabled(),
-        pushNotificationService.isBatteryOptimizationIgnored(),
-        pushNotificationService.hasPromptedBatteryOptimization(),
-      ]);
+      const notifEnabled = await pushNotificationService.areNotificationsEnabled();
 
       if (!notifEnabled) {
-        await pushNotificationService.markPromptedBatteryOptimization();
         Swal.alert(
           'Enable App Notifications',
           'Notifications are currently turned off in Android Settings. Enable them to receive lead, visit, and follow-up alerts.',
           [
             { text: 'Later', style: 'cancel' },
             { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-          ]
-        );
-        return;
-      }
-
-      if (!bgIgnored && !alreadyPromptedBg) {
-        await pushNotificationService.markPromptedBatteryOptimization();
-        Swal.alert(
-          'Allow Background Notifications',
-          'To receive Firebase push notifications even when EstateFlow is closed, set battery usage to Unrestricted / Don’t optimize.',
-          [
-            { text: 'Later', style: 'cancel' },
-            {
-              text: 'Allow',
-              onPress: () => {
-                void pushNotificationService.openBatteryOptimizationSettings();
-              },
-            },
           ]
         );
       }

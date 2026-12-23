@@ -28,6 +28,13 @@ import {
 } from '../../properties/interfaces/property.interface';
 import { PropertyDetailScreen } from './PropertyDetailScreen';
 import { AssignedUserPicker } from '../components/AssignedUserPicker';
+import { resolveApiFileUrl } from '../../../config';
+import {
+  isPickerCancelledError,
+  MAX_PROPERTY_IMAGES,
+  PickedUploadFile,
+  pickPropertyImages,
+} from '../../../utils/mediaPicker';
 
 interface PropertiesScreenProps {
   onBack?: () => void;
@@ -82,6 +89,8 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
   const [isFormModalVisible, setIsFormModalVisible] = useState<boolean>(false);
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [keptExistingImages, setKeptExistingImages] = useState<string[]>([]);
+  const [selectedNewImages, setSelectedNewImages] = useState<PickedUploadFile[]>([]);
 
   // Multi-tab form state (Specs moved to Step 4, required steps 1, 2, 3 come first)
   type FormTab = 'basic' | 'pricing' | 'location' | 'specs' | 'owner' | 'amenities';
@@ -98,7 +107,7 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
     { key: 'location', label: '3. Location', stepNumber: 3, hasRequired: true },
     { key: 'specs', label: '4. Specs', stepNumber: 4, hasRequired: false },
     { key: 'owner', label: '5. Owner', stepNumber: 5, hasRequired: false },
-    { key: 'amenities', label: '6. Amenities', stepNumber: 6, hasRequired: false },
+    { key: 'amenities', label: '6. Media & Amenities', stepNumber: 6, hasRequired: false },
   ];
 
   const AVAILABLE_AMENITIES = [
@@ -324,9 +333,12 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
   // Open create form
   const handleOpenCreate = () => {
     setIsEditing(false);
+    setSelectedProperty(null);
     setActiveFormTab('basic');
     setHasAttemptedNext({});
     setForm(defaultForm);
+    setKeptExistingImages([]);
+    setSelectedNewImages([]);
     setIsFormModalVisible(true);
   };
 
@@ -377,8 +389,89 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
       assignedAgentUid: item.assignedAgentUid || undefined,
       assignedAgentName: item.assignedAgentName || '',
     });
+    const initialExisting: string[] = [];
+    const pushImg = (raw?: string | null) => {
+      const resolved = resolveApiFileUrl(raw);
+      if (resolved && !initialExisting.includes(resolved)) {
+        initialExisting.push(resolved);
+      }
+    };
+    if (Array.isArray(item.images) && item.images.length > 0) {
+      item.images.forEach(img => pushImg(typeof img === 'string' ? img : img?.url));
+    }
+    pushImg(item.coverImageUrl);
+    setKeptExistingImages(initialExisting.slice(0, MAX_PROPERTY_IMAGES));
+    setSelectedNewImages([]);
     setViewingProperty(null);
     setIsFormModalVisible(true);
+  };
+
+  type PhotoGallerySlot =
+    | { kind: 'existing'; key: string; uri: string; index: number }
+    | { kind: 'new'; key: string; uri: string; index: number };
+
+  const propertyPhotoSlots = useMemo<PhotoGallerySlot[]>(() => {
+    const existingSlots: PhotoGallerySlot[] = keptExistingImages.map((url, index) => ({
+      kind: 'existing',
+      key: `existing-${index}-${url}`,
+      uri: resolveApiFileUrl(url),
+      index,
+    }));
+    const newSlots: PhotoGallerySlot[] = selectedNewImages.map((file, index) => ({
+      kind: 'new',
+      key: `new-${index}-${file.uri}`,
+      uri: file.uri,
+      index,
+    }));
+    return [...existingSlots, ...newSlots].slice(0, MAX_PROPERTY_IMAGES);
+  }, [keptExistingImages, selectedNewImages]);
+
+  const handlePickPropertyPhotos = async () => {
+    const totalCurrent = keptExistingImages.length + selectedNewImages.length;
+    const remaining = MAX_PROPERTY_IMAGES - totalCurrent;
+    if (remaining <= 0) {
+      Swal.alert('Photo Limit Reached', `You can upload up to ${MAX_PROPERTY_IMAGES} photos per property.`);
+      return;
+    }
+
+    try {
+      const picked = await pickPropertyImages(remaining);
+      setSelectedNewImages(prev => [...prev, ...picked].slice(0, MAX_PROPERTY_IMAGES - keptExistingImages.length));
+    } catch (err: any) {
+      if (!isPickerCancelledError(err)) {
+        Swal.alert('Photo Upload Error', err?.message || 'Unable to select photos.');
+      }
+    }
+  };
+
+  const handleRemovePhotoSlot = (slot: PhotoGallerySlot) => {
+    if (slot.kind === 'existing') {
+      setKeptExistingImages(prev => prev.filter((_, idx) => idx !== slot.index));
+    } else {
+      setSelectedNewImages(prev => prev.filter((_, idx) => idx !== slot.index));
+    }
+  };
+
+  const handleMakeCoverPhoto = (slot: PhotoGallerySlot) => {
+    if (slot.kind === 'existing') {
+      setKeptExistingImages(prev => {
+        const chosen = prev[slot.index];
+        if (!chosen) return prev;
+        return [chosen, ...prev.filter((_, idx) => idx !== slot.index)];
+      });
+    } else {
+      setSelectedNewImages(prev => {
+        const chosen = prev[slot.index];
+        if (!chosen) return prev;
+        return [chosen, ...prev.filter((_, idx) => idx !== slot.index)];
+      });
+      if (keptExistingImages.length > 0) {
+        Swal.alert(
+          'Cover Order Updated',
+          'Remove earlier existing photos if you want a newly uploaded photo to become the cover.'
+        );
+      }
+    }
   };
 
   // Submit create or edit
@@ -432,6 +525,11 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
         status: (form.status || 'available').toLowerCase(),
         listingType: (form.listingType || 'sale').toLowerCase(),
         propertyCategory: (form.propertyCategory || 'residential').toLowerCase(),
+        existingImages: isEditing ? keptExistingImages : undefined,
+        newImages: selectedNewImages,
+        coverImageUrl:
+          keptExistingImages[0] ??
+          (selectedNewImages.length > 0 ? undefined : form.coverImageUrl || undefined),
       };
 
       if (isEditing && selectedProperty) {
@@ -687,9 +785,9 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
                 onPress={() => handleOpenDetail(item)}
               >
                 {/* Left: Thumbnail Image or Pastel Avatar Circle */}
-                {item.coverImageUrl ? (
+                {resolveApiFileUrl(item.coverImageUrl || item.images?.[0]?.url) ? (
                   <Image
-                    source={{ uri: item.coverImageUrl }}
+                    source={{ uri: resolveApiFileUrl(item.coverImageUrl || item.images?.[0]?.url) }}
                     style={styles.propertyThumb}
                     resizeMode="cover"
                   />
@@ -1510,13 +1608,81 @@ export const PropertiesScreen: React.FC<PropertiesScreenProps> = ({ onBack }) =>
                     })}
                   </View>
 
-                  <Input
-                    label="Cover Image URL"
-                    placeholder="https://example.com/image.jpg"
-                    value={form.coverImageUrl || ''}
-                    onChangeText={text => setForm(prev => ({ ...prev, coverImageUrl: text }))}
-                    autoCapitalize="none"
-                  />
+                  {/* Property Photos Multi-Upload (Max 5) */}
+                  <View style={styles.photoUploadHeader}>
+                    <Text style={styles.formSectionLabel}>
+                      PROPERTY PHOTOS ({propertyPhotoSlots.length} / {MAX_PROPERTY_IMAGES})
+                    </Text>
+                    <Text style={styles.photoUploadHint}>JPG, PNG, WEBP · Max 10 MB</Text>
+                  </View>
+
+                  <View style={styles.photoUploadCard}>
+                    {propertyPhotoSlots.length > 0 ? (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.photoStripContent}
+                      >
+                        {propertyPhotoSlots.map((slot, idx) => (
+                          <View key={slot.key} style={styles.photoThumbWrap}>
+                            <Image source={{ uri: slot.uri }} style={styles.photoThumbImg} resizeMode="cover" />
+                            {idx === 0 ? (
+                              <View style={styles.coverPhotoBadge}>
+                                <Text style={styles.coverPhotoBadgeText}>COVER</Text>
+                              </View>
+                            ) : (
+                              <TouchableOpacity
+                                style={styles.makeCoverBadge}
+                                activeOpacity={0.8}
+                                onPress={() => handleMakeCoverPhoto(slot)}
+                              >
+                                <Text style={styles.makeCoverBadgeText}>Set Cover</Text>
+                              </TouchableOpacity>
+                            )}
+                            <TouchableOpacity
+                              style={styles.removePhotoBtn}
+                              activeOpacity={0.8}
+                              onPress={() => handleRemovePhotoSlot(slot)}
+                            >
+                              <Icon name="x" size={12} color="#FFFFFF" />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </ScrollView>
+                    ) : (
+                      <Text style={styles.photoEmptyText}>
+                        No photos selected yet. Upload up to {MAX_PROPERTY_IMAGES} property images.
+                      </Text>
+                    )}
+
+                    <TouchableOpacity
+                      style={[
+                        styles.addPhotosBtn,
+                        propertyPhotoSlots.length >= MAX_PROPERTY_IMAGES && styles.addPhotosBtnDisabled,
+                      ]}
+                      activeOpacity={0.75}
+                      disabled={propertyPhotoSlots.length >= MAX_PROPERTY_IMAGES}
+                      onPress={() => void handlePickPropertyPhotos()}
+                    >
+                      <Icon
+                        name="plus"
+                        size={16}
+                        color={propertyPhotoSlots.length >= MAX_PROPERTY_IMAGES ? '#94A3B8' : '#007A78'}
+                      />
+                      <Text
+                        style={[
+                          styles.addPhotosBtnText,
+                          propertyPhotoSlots.length >= MAX_PROPERTY_IMAGES && styles.addPhotosBtnTextDisabled,
+                        ]}
+                      >
+                        {propertyPhotoSlots.length >= MAX_PROPERTY_IMAGES
+                          ? `Maximum ${MAX_PROPERTY_IMAGES} Photos Added`
+                          : propertyPhotoSlots.length === 0
+                          ? `Upload Photos (Max ${MAX_PROPERTY_IMAGES})`
+                          : `Add More Photos (${MAX_PROPERTY_IMAGES - propertyPhotoSlots.length} left)`}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
 
                   {/* Amenities Multi-Select Grid */}
                   <Text style={styles.formSectionLabel}>
@@ -2095,6 +2261,115 @@ const styles = StyleSheet.create({
   },
 
   /* Amenities Toggle Grid */
+  photoUploadHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  photoUploadHint: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  photoUploadCard: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 16,
+    gap: 10,
+  },
+  photoStripContent: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  photoThumbWrap: {
+    width: 96,
+    height: 96,
+    borderRadius: 12,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#E2E8F0',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  photoThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  coverPhotoBadge: {
+    position: 'absolute',
+    left: 6,
+    bottom: 6,
+    backgroundColor: '#007A78',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  coverPhotoBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+  },
+  makeCoverBadge: {
+    position: 'absolute',
+    left: 6,
+    bottom: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  makeCoverBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  removePhotoBtn: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(220, 38, 38, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoEmptyText: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+    paddingVertical: 6,
+  },
+  addPhotosBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#007A78',
+    backgroundColor: '#F0FDFA',
+  },
+  addPhotosBtnDisabled: {
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F1F5F9',
+  },
+  addPhotosBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#007A78',
+  },
+  addPhotosBtnTextDisabled: {
+    color: '#94A3B8',
+  },
   amenitiesToggleGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

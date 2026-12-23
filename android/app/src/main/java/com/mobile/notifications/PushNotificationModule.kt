@@ -4,10 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -113,75 +110,6 @@ class PushNotificationModule(reactContext: ReactApplicationContext) :
             promise.resolve(enabled)
         } catch (e: Exception) {
             promise.reject("E_NOTIF_CHECK_FAILED", e.message, e)
-        }
-    }
-
-    @ReactMethod
-    fun isBatteryOptimizationIgnored(promise: Promise) {
-        try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                promise.resolve(true)
-                return
-            }
-            val pm = reactApplicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            val ignored = pm?.isIgnoringBatteryOptimizations(reactApplicationContext.packageName) ?: true
-            promise.resolve(ignored)
-        } catch (e: Exception) {
-            promise.resolve(false)
-        }
-    }
-
-    @ReactMethod
-    fun hasPromptedBatteryOptimization(promise: Promise) {
-        try {
-            val prefs = reactApplicationContext.getSharedPreferences(
-                "estateflow_push_prefs",
-                Context.MODE_PRIVATE
-            )
-            promise.resolve(prefs.getBoolean("battery_opt_prompted_v1", false))
-        } catch (_: Exception) {
-            promise.resolve(false)
-        }
-    }
-
-    @ReactMethod
-    fun markPromptedBatteryOptimization(promise: Promise) {
-        try {
-            val prefs = reactApplicationContext.getSharedPreferences(
-                "estateflow_push_prefs",
-                Context.MODE_PRIVATE
-            )
-            prefs.edit().putBoolean("battery_opt_prompted_v1", true).apply()
-            promise.resolve(true)
-        } catch (_: Exception) {
-            promise.resolve(false)
-        }
-    }
-
-    @ReactMethod
-    fun openBatteryOptimizationSettings(promise: Promise) {
-        try {
-            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            } else {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:${reactApplicationContext.packageName}")
-                }
-            }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            reactApplicationContext.startActivity(intent)
-            promise.resolve(true)
-        } catch (_: Exception) {
-            try {
-                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:${reactApplicationContext.packageName}")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                reactApplicationContext.startActivity(fallback)
-                promise.resolve(true)
-            } catch (e: Exception) {
-                promise.reject("E_OPEN_BATTERY_SETTINGS_FAILED", e.message, e)
-            }
         }
     }
 
